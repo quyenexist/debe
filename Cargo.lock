@@ -8230,15 +8230,19 @@ dependencies = [
  "cbc 0.1.2",
  "chacha20poly1305",
  "directories",
+ "futures-lite",
  "hex",
+ "oo7",
  "percent-encoding",
  "quick-xml",
  "rustgrid-core",
+ "security-framework",
  "serde",
  "serde_json",
  "sha1 0.10.7",
  "tempfile",
  "thiserror 2.0.20",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
