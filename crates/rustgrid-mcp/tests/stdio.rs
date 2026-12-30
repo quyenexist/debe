@@ -1,0 +1,206 @@
+use rustgrid_config::ConfigStore;
+use rustgrid_core::ConnectionProfile;
+use serde_json::{Value, json};
+use std::{
+    io::{BufRead, BufReader, Write},
+    process::{Child, ChildStdout, Command, Stdio},
+};
+
+const BIN: &str = env!("CARGO_BIN_EXE_rustgrid-mcp");
+
+struct Client {
+    child: Child,
+    reader: BufReader<ChildStdout>,
+    root: tempfile::TempDir,
+    id: u32,
+}
+
+impl Drop for Client {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+impl Client {
+    fn new(port: u16, password: &str) -> Self {
+        let root = tempfile::tempdir().unwrap();
+        let store = ConfigStore::with_root(root.path());
+        let mut p = ConnectionProfile {
+            id: "demo".into(),
+            name: "Fixture".into(),
+            driver: "mysql".into(),
+            host: "127.0.0.1".into(),
+            port,
+            username: "reader".into(),
+            database: Some("fixture".into()),
+            options: Default::default(),
+            settings: Default::default(),
+        };
+        p.settings.init_sql = "INTENTIONALLY INVALID".into();
+        let mut other = p.clone();
+        other.id = "other".into();
+        other.driver = "postgresql".into();
+        store.save_profiles(&[p, other]).unwrap();
+        store
+            .save_secrets(&[("demo".into(), password.into())].into())
+            .unwrap();
+        let mut child = Command::new(BIN)
+            .env("RUSTGRID_CONFIG_DIR", root.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let reader = BufReader::new(child.stdout.take().unwrap());
+        let mut c = Self {
+            child,
+            reader,
+            root,
+            id: 0,
+        };
+        c.rpc("initialize",json!({"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"1"}}));
+        writeln!(
+            c.child.stdin.as_mut().unwrap(),
+            "{}",
+            json!({"jsonrpc":"2.0","method":"notifications/initialized"})
+        )
+        .unwrap();
+        c
+    }
+
+    fn admin(&self, cmd: &str, id: &str) -> bool {
+        Command::new(BIN)
+            .env("RUSTGRID_CONFIG_DIR", self.root.path())
+            .args([cmd, id])
+            .output()
+            .unwrap()
+            .status
+            .success()
+    }
+
+    fn rpc(&mut self, method: &str, params: Value) -> Value {
+        self.id += 1;
+        writeln!(
+            self.child.stdin.as_mut().unwrap(),
+            "{}",
+            json!({"jsonrpc":"2.0","id":self.id,"method":method,"params":params})
+        )
+        .unwrap();
+        let mut line = String::new();
+        self.reader.read_line(&mut line).unwrap();
+        let v: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(v["id"], self.id);
+        assert!(v.get("error").is_none(), "{v}");
+        v["result"].clone()
+    }
+
+    fn call(&mut self, name: &str, args: Value) -> Value {
+        self.rpc("tools/call", json!({"name":name,"arguments":args}))
+    }
+
+    fn ok(&mut self, name: &str, args: Value) -> Value {
+        let v = self.call(name, args);
+        assert_ne!(v["isError"], true, "{name}: {v}");
+        serde_json::from_str(v["content"][0]["text"].as_str().unwrap()).unwrap()
+    }
+}
+
+#[test]
+fn discovery_and_revocation() {
+    let mut c = Client::new(1, "fixture-only");
+    assert_eq!(
+        c.rpc("tools/list", json!({}))["tools"]
+            .as_array()
+            .unwrap()
+            .len(),
+        8
+    );
+    assert_eq!(
+        c.ok("list_connections", json!({})),
+        json!({"connections":[]})
+    );
+    assert!(!c.admin("--allow", "other"));
+    assert!(c.admin("--allow", "demo"));
+    assert_eq!(
+        c.ok("list_connections", json!({})),
+        json!({"connections":[{"id":"demo","name":"Fixture"}]})
+    );
+    assert!(c.admin("--revoke", "demo"));
+    assert_eq!(
+        c.ok("list_connections", json!({})),
+        json!({"connections":[]})
+    );
+    assert_eq!(
+        c.call("list_databases", json!({"connection_id":"demo"}))["isError"],
+        true
+    );
+}
+
+#[test]
+#[ignore = "Requires disposable MySQL fixture documented in docs/MCP-V1.md"]
+fn mysql_stdio() {
+    let port = std::env::var("RG_TEST_PORT").unwrap().parse().unwrap();
+    let mut c = Client::new(port, &std::env::var("RG_TEST_PASSWORD").unwrap());
+    assert!(c.admin("--allow", "demo"));
+    c.ok("list_databases", json!({"connection_id":"demo"}));
+    c.ok(
+        "list_tables",
+        json!({"connection_id":"demo","database":"fixture"}),
+    );
+    for name in ["describe_table", "get_ddl", "preview_table"] {
+        let result = c.ok(
+            name,
+            json!({"connection_id":"demo","database":"fixture","table":"sample"}),
+        );
+        assert!(!result["rows"].as_array().unwrap().is_empty());
+    }
+    let q = json!({"connection_id":"demo","sql":"SELECT id, label, JSON_UNQUOTE(JSON_EXTRACT(doc, '$.ok')) FROM sample"});
+    c.ok("explain_query", q.clone());
+    assert_eq!(c.ok("query", q)["rows"], json!([[1, "hello", "true"]]));
+    let result=c.ok("query",json!({"connection_id":"demo","sql":"WITH RECURSIVE x AS (SELECT 1 AS n UNION ALL SELECT n+1 FROM x WHERE n<250) SELECT n FROM x"}));
+    assert_eq!(result["rows"].as_array().unwrap().len(), 200);
+    assert_eq!(result["truncated"], true);
+    for sql in [
+        "UPDATE sample SET label='changed'",
+        "DELETE FROM sample",
+        "SELECT 1; SELECT 2",
+        "SET SESSION TRANSACTION READ WRITE",
+    ] {
+        assert_eq!(
+            c.call("query", json!({"connection_id":"demo","sql":sql}))["isError"],
+            true
+        );
+    }
+}
+
+#[tokio::test]
+#[ignore = "Requires disposable MySQL fixture documented in docs/MCP-V1.md"]
+async fn server_session_is_read_only() {
+    use rustgrid_core::{CellValue, ConnectionConfig};
+    use rustgrid_mysql::MysqlConnection;
+    let config = ConnectionConfig {
+        driver: "mysql".into(),
+        host: "127.0.0.1".into(),
+        port: std::env::var("RG_TEST_PORT").unwrap().parse().unwrap(),
+        username: "reader".into(),
+        password: Some(std::env::var("RG_TEST_PASSWORD").unwrap()),
+        database: Some("fixture".into()),
+        options: Default::default(),
+        settings: Default::default(),
+    };
+    let mut observed = false;
+    MysqlConnection::read_stream(
+        config,
+        "SELECT @@session.transaction_read_only".into(),
+        |_, row| {
+            observed = matches!(
+                row.first(),
+                Some(CellValue::Int(1) | CellValue::Uint(1) | CellValue::Bool(true))
+            );
+            false
+        },
+    )
+    .await
+    .unwrap();
+    assert!(observed);
+}
