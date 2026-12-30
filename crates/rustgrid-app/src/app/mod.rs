@@ -3269,6 +3269,12 @@ pub struct AppView {
     options_data_dir_moving: bool,
     /// Whether a successful move should close the Options window (确定) or keep it open (应用).
     options_data_dir_close: bool,
+    /// Where the password encryption key is kept, read when the Options window opens.
+    options_key_storage: rustgrid_config::KeyStorage,
+    options_key_moving: bool,
+    options_key_error: Option<String>,
+    /// The saved passwords could not be read at start-up, so the connections do not carry them.
+    secrets_unread: bool,
     /// The Users 详细列表's active sort (点击表头 column).
     users_sort: DetailSort,
     /// The Backup 详细列表's active sort (点击表头 column).
@@ -3789,7 +3795,12 @@ impl AppView {
         settings: AppSettings,
         cx: &mut Context<'_, Self>,
     ) -> Self {
-        let secrets = config.load_secrets().unwrap_or_default();
+        // A locked keychain must not look like "no saved passwords": the next save would then
+        // overwrite them (see `persist_secrets`).
+        let (secrets, secrets_error) = match config.load_secrets() {
+            Ok(secrets) => (secrets, None),
+            Err(error) => (BTreeMap::new(), Some(options::key_error_message(&error))),
+        };
         let data_dir = config.root().display().to_string();
         // 启动时恢复 owns every bit of restored tree state — the open connections/databases as well
         // as the expansion of connections, databases and groups. With it off, the tree starts
@@ -4305,7 +4316,11 @@ impl AppView {
             error_dialog: None,
             busy: None,
             grid_clipboard: Rc::new(RefCell::new(GridClipboard::default())),
-            pending_toasts: Vec::new(),
+            secrets_unread: secrets_error.is_some(),
+            pending_toasts: secrets_error
+                .map(|error| (ToastKind::Error, error))
+                .into_iter()
+                .collect(),
             refresh_toasts: Vec::new(),
             refresh_object_feedback: None,
             refresh_tree_feedback: Vec::new(),
@@ -4365,6 +4380,9 @@ impl AppView {
             options_data_dir_error: None,
             options_data_dir_moving: false,
             options_data_dir_close: false,
+            options_key_storage: rustgrid_config::KeyStorage::File,
+            options_key_moving: false,
+            options_key_error: None,
             users_sort: DetailSort::default(),
             backup_sort: DetailSort::default(),
             options_max_statements: settings.max_statements_per_run.to_string(),

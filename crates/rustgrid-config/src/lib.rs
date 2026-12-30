@@ -1,4 +1,5 @@
 mod history;
+mod keychain;
 pub mod mcp;
 mod secrets;
 pub mod transfer;
@@ -12,6 +13,8 @@ use rustgrid_core::{ConnectionProfile, SavedBackup, SavedQuery, SavedTransfer};
 use serde::{Deserialize, Serialize};
 
 pub use history::QueryHistoryEntry;
+pub use keychain::KeychainError;
+pub use secrets::KeyStorage;
 
 const CURRENT_VERSION: u32 = 3;
 /// Profiles written before this version carried the connection form's old pre-filled 30-second
@@ -142,6 +145,19 @@ pub enum ConfigError {
     #[error("could not encrypt or decrypt stored credentials")]
     Crypto,
 
+    /// Creating a new key here would make the saved passwords unreadable for good.
+    #[error(
+        "the key that encrypts the saved passwords is missing; restore it, or remove secrets.json \
+         to start without saved passwords"
+    )]
+    KeyMissing,
+
+    #[error("a portable configuration directory keeps its key in secret.key")]
+    KeychainPortable,
+
+    #[error(transparent)]
+    Keychain(#[from] KeychainError),
+
     #[error("the target directory already contains \"{0}\"")]
     DataDirConflict(String),
 
@@ -160,6 +176,7 @@ pub struct ConfigStore {
     home: PathBuf,
     /// The directory holding the actual user data.
     root: PathBuf,
+    keys: secrets::KeySource,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -696,6 +713,7 @@ pub struct PendingDataDir {
     home: PathBuf,
     source: PathBuf,
     target: PathBuf,
+    keys: secrets::KeySource,
     source_canonical: PathBuf,
     home_canonical: PathBuf,
     /// The source and target resolve to the same directory; only the pointer needs recording.
@@ -713,15 +731,19 @@ impl ConfigStore {
     /// tests (and a portable install) can point the whole store — connections, secrets and
     /// session — at a temporary directory instead of the user's real one.
     pub fn new() -> ConfigResult<Self> {
-        let home = match std::env::var_os("RUSTGRID_CONFIG_DIR") {
-            Some(root) if !root.is_empty() => PathBuf::from(root),
+        let (home, portable) = match std::env::var_os("RUSTGRID_CONFIG_DIR") {
+            Some(root) if !root.is_empty() => (PathBuf::from(root), true),
             _ => {
                 let dirs = ProjectDirs::from("", "", "rustgrid").ok_or(ConfigError::NoConfigDir)?;
-                dirs.config_dir().to_path_buf()
+                (dirs.config_dir().to_path_buf(), false)
             }
         };
         let root = load_data_dir(&home).unwrap_or_else(|| home.clone());
-        Ok(Self { home, root })
+        Ok(Self {
+            home,
+            root,
+            keys: secrets::KeySource::new(portable),
+        })
     }
 
     /// A store rooted at `root`, for tests and tools that already know the directory.
@@ -730,6 +752,7 @@ impl ConfigStore {
         Self {
             home: root.clone(),
             root,
+            keys: secrets::KeySource::new(true),
         }
     }
 
@@ -770,6 +793,7 @@ impl ConfigStore {
                 home: self.home.clone(),
                 source: self.root.clone(),
                 target,
+                keys: self.keys.clone(),
                 source_canonical: source,
                 home_canonical: home,
                 same: true,
@@ -831,6 +855,7 @@ impl ConfigStore {
             home: self.home.clone(),
             source: self.root.clone(),
             target,
+            keys: self.keys.clone(),
             source_canonical: source,
             home_canonical: home,
             same: false,
@@ -1028,11 +1053,26 @@ impl ConfigStore {
     }
 
     pub fn load_secrets(&self) -> ConfigResult<BTreeMap<String, String>> {
-        secrets::load(&self.root)
+        secrets::load(&self.root, &self.keys)
     }
 
     pub fn save_secrets(&self, secrets: &BTreeMap<String, String>) -> ConfigResult<()> {
-        secrets::save(&self.root, secrets)
+        secrets::save(&self.root, &self.keys, secrets)
+    }
+
+    /// Whether this directory may keep its key in the OS keychain. Portable ones may not.
+    pub fn can_use_keychain(&self) -> bool {
+        self.keys.can_use_keychain()
+    }
+
+    pub fn key_storage(&self) -> ConfigResult<KeyStorage> {
+        self.keys.storage(&self.root)
+    }
+
+    /// Move the password encryption key. The old copy is replaced only after the new one has been
+    /// read back. This can block on a system prompt, so run it off the UI thread.
+    pub fn set_key_storage(&self, storage: KeyStorage) -> ConfigResult<()> {
+        self.keys.set_storage(&self.root, storage)
     }
 
     pub fn load_settings(&self) -> ConfigResult<AppSettings> {
@@ -1290,6 +1330,7 @@ impl PendingDataDir {
         let store = ConfigStore {
             home: self.home.clone(),
             root: self.target.clone(),
+            keys: self.keys.clone(),
         };
         if self.same {
             store.record_data_dir(&self.target)?;

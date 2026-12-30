@@ -43,7 +43,16 @@ impl AppView {
     }
 
     pub(super) fn change_mcp(&mut self, id: &str, enable: bool, cx: &mut Context<'_, Self>) {
-        let saved = !enable || self.config.load_secrets().is_ok_and(|s| s.contains_key(id));
+        let saved = match self.config.load_secrets() {
+            Ok(secrets) => !enable || secrets.contains_key(id),
+            Err(error) if enable => {
+                self.error_dialog = Some(options::key_error_message(&error));
+                cx.notify();
+                return;
+            }
+            // Revoking access never depends on the passwords.
+            Err(_) => true,
+        };
         if !saved {
             self.error_dialog = Some(t!("mcp.password").to_string());
         } else if self.config.set_mcp_access(id, enable).is_err() {

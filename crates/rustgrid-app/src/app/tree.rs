@@ -435,6 +435,26 @@ impl AppView {
     }
 
     pub(super) fn persist_secrets(&mut self, cx: &mut Context<'_, Self>) {
+        // The file holds passwords this session never read. Pick them up first, or saving one
+        // connection would drop every other password.
+        if self.secrets_unread {
+            match self.config.load_secrets() {
+                Ok(mut secrets) => {
+                    for node in &mut self.connections {
+                        let saved = secrets.remove(&node.profile.id);
+                        if node.password.is_none() && saved.is_some() {
+                            node.password = saved;
+                            node.password_saved = true;
+                        }
+                    }
+                    self.secrets_unread = false;
+                }
+                Err(error) => {
+                    self.toast(ToastKind::Error, options::key_error_message(&error), cx);
+                    return;
+                }
+            }
+        }
         let secrets: BTreeMap<String, String> = self
             .connections
             .iter()
@@ -3530,5 +3550,70 @@ mod tests {
                 "an unreachable or rejected connection must not fabricate database rows"
             );
         }
+    }
+
+    /// Start-up could not read the key: saving one connection's password must first pick up the
+    /// passwords already on disk, and must not touch them while the key is still unreadable.
+    #[gpui_kit::test]
+    fn unread_passwords_survive_a_later_save(cx: &mut gpui::TestAppContext) {
+        let path = std::env::temp_dir().join(format!(
+            "rustgrid-unread-secrets-{}-{}",
+            std::process::id(),
+            crate::form::now_nanos()
+        ));
+        let config = Arc::new(ConfigStore::with_root(&path));
+        let profile = |id: &str| rustgrid_core::ConnectionProfile {
+            id: id.into(),
+            name: id.into(),
+            driver: rustgrid_core::DriverId::new("postgresql"),
+            host: "localhost".into(),
+            port: 5432,
+            username: "postgres".into(),
+            database: None,
+            options: Default::default(),
+            settings: Default::default(),
+        };
+        config
+            .save_profiles(&[profile("a"), profile("b")])
+            .expect("profiles");
+        let saved: BTreeMap<String, String> =
+            [("a".into(), "old-a".into()), ("b".into(), "old-b".into())].into();
+        config.save_secrets(&saved).expect("secrets");
+        let before = std::fs::read(path.join("secrets.json")).expect("secrets");
+        std::fs::rename(path.join("secret.key"), path.join("hidden.key")).expect("hide");
+
+        let app = cx.update(|cx| {
+            gpui_kit::init(cx);
+            cx.new(|cx| {
+                AppView::new(
+                    Arc::new(DriverRegistry::new()),
+                    config.clone(),
+                    Arc::new(Runtime::new()),
+                    cx,
+                )
+            })
+        });
+        app.update(cx, |app, cx| {
+            assert!(app.secrets_unread);
+            assert_eq!(app.pending_toasts.len(), 1, "the user is told");
+            app.connections[0].password = Some("new-a".into());
+            app.connections[0].password_saved = true;
+            app.persist_secrets(cx);
+        });
+        assert_eq!(
+            std::fs::read(path.join("secrets.json")).expect("secrets"),
+            before
+        );
+        assert!(!path.join("secret.key").exists());
+
+        std::fs::rename(path.join("hidden.key"), path.join("secret.key")).expect("restore");
+        app.update(cx, |app, cx| {
+            app.persist_secrets(cx);
+            assert!(!app.secrets_unread);
+        });
+        let expected: BTreeMap<String, String> =
+            [("a".into(), "new-a".into()), ("b".into(), "old-b".into())].into();
+        assert_eq!(config.load_secrets().expect("load"), expected);
+        let _ = std::fs::remove_dir_all(&path);
     }
 }

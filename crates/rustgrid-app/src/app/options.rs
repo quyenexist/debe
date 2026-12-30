@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use super::*;
 use gpui_kit::component::switch::Switch;
 use rfd::AsyncFileDialog;
-use rustgrid_config::{ConfigError, PendingDataDir};
+use rustgrid_config::{ConfigError, KeyStorage, KeychainError, PendingDataDir};
 
 /// The sentinel combo value for "use the built-in default font".
 const DEFAULT_FONT_VALUE: &str = "__default_font__";
@@ -219,6 +219,19 @@ fn resolve_editor_font(family: &str) -> String {
         super::default_editor_font().to_string()
     } else {
         family.to_string()
+    }
+}
+
+/// Why the saved passwords, or the key that encrypts them, could not be read or moved.
+pub(super) fn key_error_message(error: &ConfigError) -> String {
+    match error {
+        ConfigError::KeyMissing => t!("options.key.err_missing").to_string(),
+        ConfigError::KeychainPortable => t!("options.key.portable").to_string(),
+        ConfigError::Keychain(KeychainError::Denied(_)) => t!("options.key.err_denied").to_string(),
+        ConfigError::Keychain(KeychainError::Unavailable(error)) => {
+            t!("options.key.err_unavailable", error = error).to_string()
+        }
+        other => t!("options.key.err_other", error = other.to_string()).to_string(),
     }
 }
 
@@ -435,6 +448,13 @@ impl AppView {
         self.options_update_source = self.update_source;
         self.options_data_dir = self.config.root().display().to_string();
         self.options_data_dir_error = None;
+        match self.config.key_storage() {
+            Ok(storage) => {
+                self.options_key_storage = storage;
+                self.options_key_error = None;
+            }
+            Err(error) => self.options_key_error = Some(key_error_message(&error)),
+        }
         self.options_data_dir_moving = false;
         self.options_data_dir_close = false;
         self.set_options_max_statements(self.max_statements_per_run.to_string(), cx);
@@ -502,7 +522,7 @@ impl AppView {
     /// Close the Options window (called from its footer/ESC, where the window is at hand).
     pub(super) fn close_options(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
         // A data-directory move cannot be cancelled safely: let it finish first, then close.
-        if self.options_data_dir_moving {
+        if self.options_data_dir_moving || self.options_key_moving {
             return;
         }
         // A 更新源 pick is only saved by 应用 / 确定. Closing without applying discards it, so the
@@ -890,7 +910,7 @@ impl AppView {
 
     /// Open the native folder picker for the 数据 page.
     fn browse_data_dir(&mut self, cx: &mut Context<'_, Self>) {
-        if self.options_data_dir_moving {
+        if self.options_data_dir_moving || self.options_key_moving {
             return;
         }
         let start = self.options_data_dir.trim().to_string();
@@ -922,7 +942,7 @@ impl AppView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if self.options_data_dir_moving {
+        if self.options_data_dir_moving || self.options_key_moving {
             return;
         }
         if !self.options_data_dir_changed() {
@@ -962,6 +982,45 @@ impl AppView {
             };
             let _ = this.update(cx, move |app, cx| {
                 app.finish_data_dir_move(result, old_root, cx)
+            });
+        })
+        .detach();
+    }
+
+    /// Move the password key into the OS keychain or back. It applies at once instead of waiting
+    /// for OK, because the keychain can ask the user or refuse.
+    fn toggle_key_storage(&mut self, cx: &mut Context<'_, Self>) {
+        if self.options_key_moving
+            || self.options_data_dir_moving
+            || !self.config.can_use_keychain()
+        {
+            return;
+        }
+        let target = match self.options_key_storage {
+            KeyStorage::File => KeyStorage::Keychain,
+            KeyStorage::Keychain => KeyStorage::File,
+        };
+        self.options_key_moving = true;
+        self.options_key_error = None;
+        cx.notify();
+        let config = self.config.clone();
+        let runtime = self.runtime.clone();
+        cx.spawn(async move |this, cx| {
+            let result = runtime
+                .spawn_blocking(move || config.set_key_storage(target))
+                .await;
+            let _ = this.update(cx, move |app, cx| {
+                app.options_key_moving = false;
+                match result {
+                    Ok(Ok(())) => app.options_key_storage = target,
+                    Ok(Err(error)) => app.options_key_error = Some(key_error_message(&error)),
+                    Err(error) => {
+                        app.options_key_error = Some(
+                            t!("options.key.err_other", error = error.to_string()).to_string(),
+                        );
+                    }
+                }
+                cx.notify();
             });
         })
         .detach();
@@ -1781,6 +1840,14 @@ impl AppView {
         let busy = self.options_data_dir_moving;
         let chose_other = self.options_data_dir_changed();
         let at_default = Path::new(self.options_data_dir.trim()) == self.config.home();
+        let key_hint = if self.options_key_moving {
+            t!("options.key.moving")
+        } else if self.config.can_use_keychain() {
+            t!("options.key.keychain_hint")
+        } else {
+            t!("options.key.portable")
+        }
+        .to_string();
         let default_kind = if busy || at_default {
             ButtonKind::Disabled
         } else {
@@ -1887,6 +1954,38 @@ impl AppView {
                             },
                         )),
                     ),
+            )
+            .child(section_label(theme, t!("options.key.section").to_string()))
+            .child(
+                settings_card(theme)
+                    .child(
+                        toggle_row(
+                            theme,
+                            "options-key-keychain",
+                            t!("options.key.keychain").to_string(),
+                            Some(key_hint),
+                            self.options_key_storage == KeyStorage::Keychain,
+                            false,
+                        )
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            self.copy_label_menu(t!("options.key.keychain").to_string(), cx),
+                        )
+                        .on_click(
+                            cx.listener(|this, _event, _window, cx| this.toggle_key_storage(cx)),
+                        ),
+                    )
+                    .when_some(self.options_key_error.clone(), |card, error| {
+                        card.child(
+                            div()
+                                .w_full()
+                                .px(px(14.0))
+                                .pb(px(11.0))
+                                .text_size(px(11.5))
+                                .text_color(rgb(theme.danger))
+                                .child(error),
+                        )
+                    }),
             )
             .child(section_label(
                 theme,
@@ -2568,7 +2667,7 @@ impl AppView {
                     .child(self.win_button(
                         "options-ok",
                         t!("form.ok").to_string(),
-                        if self.options_data_dir_moving {
+                        if self.options_data_dir_moving || self.options_key_moving {
                             ButtonKind::Disabled
                         } else {
                             ButtonKind::Default
@@ -2580,7 +2679,7 @@ impl AppView {
                     .child(self.win_button(
                         "options-cancel",
                         t!("form.cancel").to_string(),
-                        if self.options_data_dir_moving {
+                        if self.options_data_dir_moving || self.options_key_moving {
                             ButtonKind::Disabled
                         } else {
                             ButtonKind::Normal

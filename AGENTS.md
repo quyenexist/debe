@@ -34,7 +34,10 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
 - `crates/rustgrid-config` — OS config dir + migrations: `connections.json`, `settings.json`,
   `queries.json`, `backups.json`, `transfers.json`, `databases.json`, `session.json`,
   `data-dir.json`, encrypted `secrets.json` + `secret.key` (XChaCha20-Poly1305 keyed by profile
-  id; passwords never in profile). `transfer.rs` imports/exports connections (`.rgc` with groups,
+  id; passwords never in profile). `secret.key` holds the raw key or, after the opt-in Options
+  switch, a `keychain:v1:<fingerprint>` reference (`keychain.rs`); it stays opt-in because macOS
+  refuses the entry to every other ad-hoc signed build. An unreadable key must fail, never be
+  regenerated over existing secrets. `transfer.rs` imports/exports connections (`.rgc` with groups,
   Navicat `.ncx`, DBX `.json`, DataGrip clipboard/`dataSources.xml`). `RUSTGRID_CONFIG_DIR`
   overrides the config dir (tests/portable).
 - `rustgrid-backup` (`.rgbak`: zstd chunks + JSON manifest), `rustgrid-export` (`.xlsx` via

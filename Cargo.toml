@@ -189,6 +189,12 @@ chacha20poly1305 = "0.11"
 base64 = "0.22"
 russh = { version = "0.63", default-features = false, features = ["ring", "rsa"] }
 sha1 = "0.10"
+# OS keychain access for rustgrid-config. Every one of these is already linked by GPUI or the TLS
+# stack, so they add no crates. oo7 must stay off tokio: zbus would then need a tokio context.
+security-framework = "3.7"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
+oo7 = { version = "0.6", default-features = false, features = ["async-std", "native_crypto"] }
+futures-lite = "2.6"
 zstd = "0.13"
 raw-window-handle = "0.6"
 embed-resource = "3"
