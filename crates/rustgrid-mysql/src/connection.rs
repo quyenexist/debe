@@ -5020,11 +5020,22 @@ impl MysqlConnection {
         sql: String,
         mut consume: impl FnMut(&[ColumnInfo], Vec<CellValue>) -> bool + Send,
     ) -> Result<()> {
+        let db = Self::open_reader(&mut config).await?;
+        db.stream_prepared(sql, &mut consume).await
+    }
+
+    pub async fn open_reader(config: &mut rustgrid_core::ConnectionConfig) -> Result<Self> {
         config.settings.init_sql.clear();
         config.settings.read_only = true;
-        let db = crate::driver::connect(&config, Engine::MySql).await?;
-        let mut conn = db.pool.acquire().await.map_err(map_query_error)?;
-        conn.close_on_drop();
+        crate::driver::connect(config, Engine::MySql).await
+    }
+
+    pub async fn stream_prepared(
+        &self,
+        sql: String,
+        mut consume: impl FnMut(&[ColumnInfo], Vec<CellValue>) -> bool + Send,
+    ) -> Result<()> {
+        let mut conn = self.pool.acquire().await.map_err(map_query_error)?;
         let mut stream = sqlx::query(AssertSqlSafe(sql)).fetch(&mut *conn);
         let mut layout = None;
         while let Some(row) = stream.try_next().await.map_err(map_query_error)? {
@@ -5036,6 +5047,8 @@ impl MysqlConnection {
                 .map(|(i, kind)| decode_cell_typed(&row, i, *kind))
                 .collect();
             if !consume(columns, cells) {
+                drop(stream);
+                conn.close_on_drop();
                 break;
             }
         }

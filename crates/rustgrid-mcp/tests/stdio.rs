@@ -37,10 +37,11 @@ impl Client {
             options: Default::default(),
             settings: Default::default(),
         };
+        p.settings.tls.mode = rustgrid_core::TlsMode::Required;
         p.settings.init_sql = "INTENTIONALLY INVALID".into();
         let mut other = p.clone();
         other.id = "other".into();
-        other.driver = "postgresql".into();
+        other.driver = "sqlite".into();
         store.save_profiles(&[p, other]).unwrap();
         store
             .save_secrets(&[("demo".into(), password.into())].into())
@@ -113,7 +114,7 @@ fn discovery_and_revocation() {
             .as_array()
             .unwrap()
             .len(),
-        8
+        10
     );
     assert_eq!(
         c.ok("list_connections", json!({})),
@@ -123,7 +124,7 @@ fn discovery_and_revocation() {
     assert!(c.admin("--allow", "demo"));
     assert_eq!(
         c.ok("list_connections", json!({})),
-        json!({"connections":[{"id":"demo","name":"Fixture"}]})
+        json!({"connections":[{"id":"demo","name":"Fixture","driver":"mysql"}]})
     );
     assert!(c.admin("--revoke", "demo"));
     assert_eq!(
@@ -178,7 +179,7 @@ fn mysql_stdio() {
 async fn server_session_is_read_only() {
     use rustgrid_core::{CellValue, ConnectionConfig};
     use rustgrid_mysql::MysqlConnection;
-    let config = ConnectionConfig {
+    let mut config = ConnectionConfig {
         driver: "mysql".into(),
         host: "127.0.0.1".into(),
         port: std::env::var("RG_TEST_PORT").unwrap().parse().unwrap(),
@@ -188,6 +189,7 @@ async fn server_session_is_read_only() {
         options: Default::default(),
         settings: Default::default(),
     };
+    config.settings.tls.mode = rustgrid_core::TlsMode::Required;
     let mut observed = false;
     MysqlConnection::read_stream(
         config,
@@ -203,4 +205,82 @@ async fn server_session_is_read_only() {
     .await
     .unwrap();
     assert!(observed);
+}
+
+#[test]
+#[ignore = "Requires local Redis and PostgreSQL fixtures"]
+fn postgres_and_redis_stdio() {
+    let mut c = Client::new(1, "fixture-only");
+    let store = ConfigStore::with_root(c.root.path());
+    let mut p = store.load_profiles().unwrap().remove(0);
+    p.settings.tls.mode = rustgrid_core::TlsMode::Disabled;
+    p.driver = "postgresql".into();
+    p.port = std::env::var("RG_PG_PORT").unwrap().parse().unwrap();
+    let mut redis = p.clone();
+    redis.id = "cache".into();
+    redis.driver = "redis".into();
+    redis.username.clear();
+    redis.port = std::env::var("RG_REDIS_PORT").unwrap().parse().unwrap();
+    redis.database = Some("db0".into());
+    store.save_profiles(&[p, redis]).unwrap();
+    store
+        .save_secrets(
+            &["demo", "cache"]
+                .into_iter()
+                .map(|id| (id.into(), "fixture-only".into()))
+                .collect(),
+        )
+        .unwrap();
+    assert!(c.admin("--allow", "demo") && c.admin("--allow", "cache"));
+    c.ok("list_databases", json!({"connection_id":"demo"}));
+    c.ok(
+        "list_tables",
+        json!({"connection_id":"demo","database":"fixture"}),
+    );
+    let table = json!({"connection_id":"demo","database":"fixture","table":"public.sample"});
+    for name in ["describe_table", "preview_table", "get_ddl"] {
+        c.ok(name, table.clone());
+    }
+    let q = json!({"connection_id":"demo","sql":"SELECT label FROM sample"});
+    c.ok("explain_query", q.clone());
+    assert_eq!(c.ok("query", q)["rows"][0][0], "hello");
+    let pid = json!({"connection_id":"demo","sql":"SELECT pg_backend_pid()"});
+    // A pool can alternate backends. Six sequential reads must reuse one of its five sessions.
+    let ids: std::collections::BTreeSet<_> = (0..6)
+        .map(|_| c.ok("query", pid.clone())["rows"][0][0].as_i64().unwrap())
+        .collect();
+    assert!(ids.len() <= 5);
+    for sql in [
+        "UPDATE sample SET label='changed'",
+        "SELECT pg_sleep(1)",
+        "SELECT 1; DROP TABLE sample",
+    ] {
+        assert_eq!(
+            c.call("query", json!({"connection_id":"demo","sql":sql}))["isError"],
+            true
+        );
+    }
+    assert_eq!(
+        c.ok(
+            "redis_get",
+            json!({"connection_id":"cache","key":"test:one"})
+        )["value"],
+        "test-value"
+    );
+    assert_eq!(
+        c.ok(
+            "redis_scan",
+            json!({"connection_id":"cache","pattern":"test:*"})
+        )["keys"],
+        json!(["test:one"])
+    );
+    assert_eq!(
+        c.call("query", json!({"connection_id":"cache","sql":"SELECT 1"}))["isError"],
+        true
+    );
+    let log = std::fs::read_to_string(store.root().join("mcp-audit.jsonl")).unwrap();
+    assert!(log.contains("redis_get") && log.contains("\"ok\":false"));
+    for secret in ["fixture-only", "test:one", "test-value", "SELECT", "hello"] {
+        assert!(!log.contains(secret));
+    }
 }

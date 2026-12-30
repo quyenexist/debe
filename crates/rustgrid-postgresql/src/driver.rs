@@ -213,6 +213,12 @@ impl Driver for PostgresDriver {
     }
 
     async fn connect(&self, config: &ConnectionConfig) -> Result<Box<dyn Connection>> {
+        Ok(Box::new(Self::open(config).await?))
+    }
+}
+
+impl PostgresDriver {
+    pub async fn open(config: &ConnectionConfig) -> Result<PostgresConnection> {
         let settings = &config.settings;
 
         // Route through the tunnel (if any): the connection then points at the local forwarder,
@@ -318,14 +324,14 @@ impl Driver for PostgresDriver {
         // a connection error rather than a guessed catalog shape.
         let server_version_num = server_version_num(&default_pool).await?;
 
-        Ok(Box::new(PostgresConnection::new(
+        Ok(PostgresConnection::new(
             options,
             default_database,
             default_pool,
             pool_options,
             server_version_num,
             tunnel,
-        )))
+        ))
     }
 }
 

@@ -252,6 +252,54 @@ impl PostgresConnection {
         }))
     }
 
+    /// Validate one statement with the extended protocol before reading text rows.
+    /// Using the text protocol here preserves the existing type decoders.
+    pub async fn stream_read(
+        &self,
+        sql: String,
+        mut consume: impl FnMut(&[ColumnInfo], Vec<CellValue>) -> bool + Send,
+    ) -> Result<()> {
+        let pool = self.pool(None).await?;
+        let mut conn = pool.acquire().await.map_err(map_query_error)?;
+        let mut tx = sqlx::Acquire::begin(&mut conn)
+            .await
+            .map_err(map_query_error)?;
+        sqlx::query("SET TRANSACTION READ ONLY")
+            .execute(&mut *tx)
+            .await
+            .map_err(map_query_error)?;
+        (&mut *tx)
+            .prepare(AssertSqlSafe(sql.clone()).into_sql_str())
+            .await
+            .map_err(map_query_error)?;
+        let mut stream = sqlx::raw_sql(AssertSqlSafe(sql)).fetch(&mut *tx);
+        let mut columns = Vec::new();
+        let mut types: Vec<String> = Vec::new();
+        while let Some(row) = stream.try_next().await.map_err(map_query_error)? {
+            if columns.is_empty() {
+                columns = row.columns().iter().map(column_info).collect();
+                types = row
+                    .columns()
+                    .iter()
+                    .map(|c| c.type_info().name().to_ascii_uppercase())
+                    .collect();
+            }
+            let cells = types
+                .iter()
+                .enumerate()
+                .map(|(i, t)| decode_text_cell_with_type(&row, i, t))
+                .collect();
+            if !consume(&columns, cells) {
+                drop(stream);
+                drop(tx);
+                conn.close_on_drop();
+                return Ok(());
+            }
+        }
+        drop(stream);
+        tx.rollback().await.map_err(map_query_error)
+    }
+
     /// Run one statement on a pinned connection and return its first result set (or its row count).
     pub(crate) async fn run_text(&self, database: Option<&str>, sql: &str) -> Result<QueryResult> {
         let mut results = self.execute_query_many(database, sql).await?;

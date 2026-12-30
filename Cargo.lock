@@ -8280,6 +8280,8 @@ dependencies = [
  "rustgrid-config",
  "rustgrid-core",
  "rustgrid-mysql",
+ "rustgrid-postgresql",
+ "rustgrid-redis",
  "serde",
  "serde_json",
  "sqlparser",

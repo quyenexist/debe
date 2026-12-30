@@ -521,6 +521,28 @@ impl RedisConnection {
         })
     }
 
+    /// Dedicated reads with separate wire arguments. Never parse a caller's key as a script.
+    pub async fn read_string(&self, database: Option<&str>, key: &str) -> Result<Option<String>> {
+        let db = self.db_for(database)?;
+        if self.run_text(db, &cmd_value("TYPE", &[key])).await? == "none" {
+            return Ok(None);
+        }
+        let value = self
+            .run(db, &cmd_value("GETRANGE", &[key, "0", "131072"]))
+            .await?;
+        Ok(reply::reply_text(&value))
+    }
+
+    pub async fn matching_keys(
+        &self,
+        database: Option<&str>,
+        pattern: &str,
+        limit: usize,
+    ) -> Result<Vec<String>> {
+        self.scan_keys(self.db_for(database)?, limit, Some(pattern))
+            .await
+    }
+
     async fn key_type(&self, db: i64, key: &str) -> Result<KeyType> {
         let raw = self.run_text(db, &cmd_value("TYPE", &[key])).await?;
         if raw.trim() == "none" {

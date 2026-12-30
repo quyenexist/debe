@@ -14,7 +14,7 @@ fn allowed(store: &ConfigStore) -> Reply<BTreeSet<String>> {
         .map_err(|_| "Cannot read MCP policy".into())
 }
 
-fn mysql(store: &ConfigStore) -> Reply<Vec<ConnectionProfile>> {
+fn supported(store: &ConfigStore) -> Reply<Vec<ConnectionProfile>> {
     let mut profiles = store
         .load_profiles()
         .map_err(|_| "Cannot read RustGrid profiles")?;
@@ -25,21 +25,21 @@ fn mysql(store: &ConfigStore) -> Reply<Vec<ConnectionProfile>> {
 pub fn list() -> Reply<String> {
     let store = store()?;
     let ids = allowed(&store)?;
-    let profiles: Vec<_> = mysql(&store)?
+    let profiles: Vec<_> = supported(&store)?
         .into_iter()
         .filter(|p| ids.contains(&p.id))
-        .map(|p| serde_json::json!({"id":p.id,"name":p.name}))
+        .map(|p| serde_json::json!({"id":p.id,"name":p.name,"driver":p.driver.as_str()}))
         .collect();
     Ok(serde_json::json!({"connections":profiles}).to_string())
 }
 
 pub fn resolve(id: &str, database: Option<String>) -> Reply<ConnectionConfig> {
     let store = store()?;
-    let denied = "MySQL profile unavailable or not enabled";
+    let denied = "Database profile unavailable or not enabled";
     if !allowed(&store)?.contains(id) {
         return Err(denied.into());
     }
-    let p = mysql(&store)?
+    let p = supported(&store)?
         .into_iter()
         .find(|p| p.id == id)
         .ok_or(denied)?;
@@ -47,8 +47,10 @@ pub fn resolve(id: &str, database: Option<String>) -> Reply<ConnectionConfig> {
         .load_secrets()
         .map_err(|_| "Cannot load saved credentials")?
         .remove(id)
-        .ok_or("Save the MySQL password in RustGrid first")?;
+        .ok_or("Save the password in RustGrid first")?;
     let mut settings = p.settings;
+    settings.init_sql.clear();
+    settings.read_only = true;
     settings.query_timeout = Some(
         settings
             .query_timeout
@@ -76,7 +78,7 @@ pub fn admin(args: &[String]) -> Reply<()> {
         [cmd] if cmd == "--profiles" => {
             let ids = allowed(&store)?;
             println!("RustGrid directory: {}", store.root().display());
-            for p in mysql(&store)? {
+            for p in supported(&store)? {
                 println!(
                     "{}\t{}\t{:?}",
                     if ids.contains(&p.id) {

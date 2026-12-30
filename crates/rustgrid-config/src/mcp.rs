@@ -6,10 +6,11 @@ use std::{collections::BTreeSet, fs, io::ErrorKind};
 const POLICY: &str = "mcp-allowed.json";
 
 pub fn supported(p: &ConnectionProfile) -> bool {
-    p.driver.as_str() == "mysql"
-        && p.options
-            .get("mysql.compatibility")
-            .is_none_or(|v| v != "starrocks")
+    matches!(p.driver.as_str(), "postgresql" | "redis")
+        || p.driver.as_str() == "mysql"
+            && p.options
+                .get("mysql.compatibility")
+                .is_none_or(|v| v != "starrocks")
 }
 
 impl ConfigStore {
@@ -39,7 +40,7 @@ impl ConfigStore {
                 .any(|p| p.id == id && supported(p))
             {
                 return Err(
-                    std::io::Error::new(ErrorKind::InvalidInput, "Unknown MySQL profile").into(),
+                    std::io::Error::new(ErrorKind::InvalidInput, "Unsupported profile").into(),
                 );
             }
             ids.insert(id.to_owned());

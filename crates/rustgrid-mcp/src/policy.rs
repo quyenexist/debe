@@ -8,14 +8,14 @@ use sqlparser::{
 
 pub fn ident(name: &str) -> Reply<String> {
     if name.is_empty() || name.chars().count() > 64 || name.chars().any(char::is_control) {
-        return Err("Invalid MySQL identifier".into());
+        return Err("Invalid identifier".into());
     }
     Ok(format!("`{}`", name.replace('`', "``")))
 }
 
 // Reject syntax whose interpretation depends on session modes. The prepared
 // protocol and a read-only database grant are independent of this filter.
-pub fn check(sql: &str) -> Reply<()> {
+pub fn check(sql: &str, pg: bool) -> Reply<()> {
     let error = "Expected one plain SELECT or WITH ... SELECT without comments, variables, locks or unsafe functions";
     if sql.len() > 16384
         || sql.contains(['\\', '"', '@', '\0'])
@@ -25,10 +25,15 @@ pub fn check(sql: &str) -> Reply<()> {
     {
         return Err(error.into());
     }
-    let dialect = MySqlDialect {};
-    let tokens = Tokenizer::new(&dialect, sql)
-        .tokenize()
-        .map_err(|_| error)?;
+    let dialect: &dyn sqlparser::dialect::Dialect = if pg {
+        &sqlparser::dialect::PostgreSqlDialect {}
+    } else {
+        &MySqlDialect {}
+    };
+    if pg && sql.contains(['$', '`']) {
+        return Err(error.into());
+    }
+    let tokens = Tokenizer::new(dialect, sql).tokenize().map_err(|_| error)?;
     let tokens: Vec<_> = tokens
         .iter()
         .filter(|t| {
@@ -83,7 +88,7 @@ pub fn check(sql: &str) -> Reply<()> {
             _ => {}
         }
     }
-    let stmts = Parser::parse_sql(&dialect, sql).map_err(|_| error)?;
+    let stmts = Parser::parse_sql(dialect, sql).map_err(|_| error)?;
     if !matches!(stmts.as_slice(), [Statement::Query(_)]) {
         return Err(error.into());
     }
@@ -95,7 +100,7 @@ COUNT SUM AVG MIN MAX ABS ROUND CEIL FLOOR MOD COALESCE NULLIF IF IFNULL CAST CO
 CONCAT CONCAT_WS GROUP_CONCAT LENGTH CHAR_LENGTH LOWER UPPER LEFT RIGHT SUBSTRING TRIM
 JSON_EXTRACT JSON_UNQUOTE JSON_LENGTH JSON_TYPE JSON_KEYS JSON_CONTAINS JSON_VALID JSON_PRETTY
 DATE DATE_FORMAT DATEDIFF DATE_SUB DATE_ADD YEAR MONTH DAY NOW CURDATE CURRENT_TIMESTAMP UNIX_TIMESTAMP FROM_UNIXTIME
-DATABASE VERSION ROW_NUMBER RANK DENSE_RANK LAG LEAD";
+CURRENT_DATABASE PG_BACKEND_PID JSONB_TYPEOF CONNECTION_ID DATABASE VERSION ROW_NUMBER RANK DENSE_RANK LAG LEAD";
 
 #[test]
 fn select_policy() {
@@ -105,7 +110,7 @@ fn select_policy() {
         "select count(*) from t where id in (1,2)",
         "SELECT JSON_EXTRACT(doc, '$.id') FROM t",
     ] {
-        assert!(check(s).is_ok(), "{s}");
+        assert!(check(s, false).is_ok(), "{s}");
     }
     for s in [
         "",
@@ -123,7 +128,7 @@ fn select_policy() {
         "SELECT 1 LOCK IN SHARE MODE",
         "SELECT `fn`()",
     ] {
-        assert!(check(s).is_err(), "{s}");
+        assert!(check(s, false).is_err(), "{s}");
     }
     assert_eq!(ident("a`b").unwrap(), "`a``b`");
 }

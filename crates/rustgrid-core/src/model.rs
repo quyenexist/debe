@@ -52,7 +52,7 @@ pub struct ConnectionProfile {
     pub settings: ConnectionOptions,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectionConfig {
     pub driver: DriverId,
     pub host: String,
