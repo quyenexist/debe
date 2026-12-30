@@ -42,6 +42,9 @@ pub enum DriverCapability {
     /// The data grid can hold its writes in an open transaction until the user commits or rolls
     /// back (see [`Connection::begin_transaction`](crate::Connection::begin_transaction)).
     Transactions,
+    /// The query editor's Stop ends the statement on the server too (see
+    /// [`ScriptSession::cancel_handle`](crate::ScriptSession::cancel_handle)).
+    QueryCancel,
 }
 
 /// The set of capabilities an engine supports.

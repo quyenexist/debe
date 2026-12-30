@@ -146,7 +146,9 @@ impl Driver for SqliteDriver {
             // A slightly brighter blue than the logo's #003b57 so it stays legible on dark themes.
             icon_style: DriverIconStyle::Brand(0x0f80cc),
             // SQLite has no databases, server accounts, routines or schemas of its own.
-            capabilities: DriverCapabilities::none().with(DriverCapability::Transactions),
+            capabilities: DriverCapabilities::none()
+                .with(DriverCapability::Transactions)
+                .with(DriverCapability::QueryCancel),
             database_editor: DatabaseEditorSpec::default(),
             // A file-based engine: the 常规 page edits one database file, and there is no TLS or
             // tunnel (a local file has no network endpoint), only 高级.

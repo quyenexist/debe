@@ -1,5 +1,6 @@
 use super::backup::reveal_in_file_manager;
 use super::*;
+use rustgrid_core::CancelOutcome;
 
 /// The connection material a group run needs, snapshotted when Run is pressed (the group's live
 /// membership is resolved then, so later changes wait for the next run).
@@ -301,6 +302,12 @@ impl AppView {
         }
         let active_id = self.active_grid_id(cx);
         let removed = self.queries.remove(index);
+        // Nobody is left to stop the run, so do not leave it on the server.
+        if let Some(cancel) = &removed.run_cancel
+            && let StopTarget::Statement(handle) = cancel.stop()
+        {
+            self.runtime.spawn(async move { handle.cancel().await });
+        }
         self.remove_query_editor(index);
         self.query_info_editors.remove(&removed.id);
         self.batch_error_editors.remove(&removed.id);
@@ -914,7 +921,7 @@ impl AppView {
         };
         let executable = statements.join(";\n");
         let stop_on_error = self.stop_on_error;
-        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let cancel = std::sync::Arc::new(RunCancel::default());
 
         if let Some(tab) = self.queries.get_mut(index) {
             tab.running = true;
@@ -973,7 +980,10 @@ impl AppView {
             };
             let mut statements = statements.into_iter();
             match opened {
-                Ok(Ok(opened)) => session.session = opened,
+                Ok(Ok(opened)) => {
+                    cancel.attach(opened.as_ref().and_then(|session| session.cancel_handle()));
+                    session.session = opened;
+                }
                 // The connection itself failed (e.g. the pool timed out): report it once, on
                 // the first statement, instead of waiting it out for every one.
                 Ok(Err(error)) => {
@@ -990,7 +1000,7 @@ impl AppView {
                 }
             }
             for statement in statements {
-                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                if !cancel.begin_statement() {
                     break;
                 }
                 let begun = std::time::Instant::now();
@@ -1026,6 +1036,7 @@ impl AppView {
                         Err(error) => Err(Error::other(error)),
                     }
                 };
+                cancel.end_statement();
                 let failed = result.is_err();
                 outcomes.push((statement, begun.elapsed(), result));
                 if failed && stop_on_error {
@@ -1242,7 +1253,7 @@ impl AppView {
         // Drop the previous run's grids before installing the new target set.
         self.clear_batch_results(index, cx);
         let jobs = self.group_query_jobs(&targets);
-        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let cancel = std::sync::Arc::new(RunCancel::default());
         let max_statements = self.max_statements_per_run as usize;
         let stop_on_error = self.stop_on_error;
         let runtime = self.runtime.clone();
@@ -1284,7 +1295,7 @@ impl AppView {
         cx.spawn(async move |this, cx| {
             let started = std::time::Instant::now();
             for job in jobs {
-                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                if cancel.is_stopped() {
                     break;
                 }
                 let GroupQueryJob {
@@ -1470,7 +1481,10 @@ impl AppView {
                 };
                 let mut open_error: Option<String> = None;
                 match opened {
-                    Ok(Ok(opened)) => session.session = opened,
+                    Ok(Ok(opened)) => {
+                        cancel.attach(opened.as_ref().and_then(|session| session.cancel_handle()));
+                        session.session = opened;
+                    }
                     Ok(Err(error)) => open_error = Some(error.to_string()),
                     Err(error) => open_error = Some(Error::other(error).to_string()),
                 }
@@ -1488,7 +1502,7 @@ impl AppView {
                     }
                 } else {
                     for statement in statements {
-                        if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                        if !cancel.begin_statement() {
                             break;
                         }
                         let begun = std::time::Instant::now();
@@ -1521,6 +1535,7 @@ impl AppView {
                                 Err(error) => Err(Error::other(error)),
                             }
                         };
+                        cancel.end_statement();
                         let failed = result.is_err();
                         outcomes.push(GroupQueryOutcome {
                             statement,
@@ -2206,19 +2221,63 @@ impl AppView {
         let Some(index) = self.active_query else {
             return;
         };
+        let engine_can_cancel = self
+            .queries
+            .get(index)
+            .and_then(|tab| tab.connection_index)
+            .is_some_and(|index| self.driver_supports(index, DriverCapability::QueryCancel));
         if let Some(tab) = self.queries.get_mut(index) {
             if !tab.running {
                 return;
             }
-            // Invalidate the in-flight run so its late result is discarded (drivers have no
-            // server-side cancel); the 信息 tab reports that the run was stopped.
+            // Invalidate the in-flight run so its late result is discarded; the 信息 tab reports
+            // that the run was stopped, and what became of the statement on the server.
             tab.run_generation = tab.run_generation.wrapping_add(1);
             tab.running = false;
-            if let Some(cancel) = tab.run_cancel.take() {
-                cancel.store(true, std::sync::atomic::Ordering::Relaxed);
-            }
+            let target = match tab.run_cancel.take() {
+                Some(cancel) => cancel.stop(),
+                None => StopTarget::Nothing,
+            };
             tab.last_elapsed = tab.run_started.take().map(|started| started.elapsed());
-            tab.result_error = Some(t!("query.stopped").to_string());
+            tab.result_error = Some(match &target {
+                StopTarget::Nothing => t!("query.stopped").to_string(),
+                StopTarget::Statement(_) => t!("query.stopping").to_string(),
+                // Known to the engine, but not to this server (a proxy, StarRocks).
+                StopTarget::Unstoppable if engine_can_cancel => {
+                    t!("query.stopped_unconfirmed").to_string()
+                }
+                StopTarget::Unstoppable => t!("query.stopped_unsupported").to_string(),
+            });
+            if let StopTarget::Statement(handle) = target {
+                let (id, generation) = (tab.id, tab.run_generation);
+                let runtime = self.runtime.clone();
+                cx.spawn(async move |this, cx| {
+                    let outcome = runtime.spawn(async move { handle.cancel().await }).await;
+                    let message = match outcome {
+                        Ok(Ok(CancelOutcome::Stopped)) => t!("query.stopped").to_string(),
+                        Ok(Ok(CancelOutcome::Finished)) => t!("query.stopped_too_late").to_string(),
+                        Ok(Ok(CancelOutcome::Unconfirmed)) => {
+                            t!("query.stopped_unconfirmed").to_string()
+                        }
+                        Ok(Err(error)) => {
+                            format!("{}\n{error}", t!("query.stopped_unconfirmed"))
+                        }
+                        Err(error) => format!("{}\n{error}", t!("query.stopped_unconfirmed")),
+                    };
+                    let _ = this.update(cx, |view, cx| {
+                        // A new run in the meantime owns the message.
+                        if let Some(tab) = view
+                            .queries
+                            .iter_mut()
+                            .find(|tab| tab.id == id && tab.run_generation == generation)
+                        {
+                            tab.result_error = Some(message);
+                            cx.notify();
+                        }
+                    });
+                })
+                .detach();
+            }
             if let Some(batch) = &mut tab.batch {
                 for target in &mut batch.targets {
                     if matches!(
@@ -4131,5 +4190,111 @@ mod tests {
             assert!(app.queries[0].results.is_empty());
         });
         let _ = std::fs::remove_dir_all(path);
+    }
+
+    /// An app with one open SQLite connection and a query tab on it, plus the directory to remove.
+    fn app_with_sqlite(cx: &mut gpui::TestAppContext) -> (Entity<AppView>, std::path::PathBuf) {
+        cx.executor().allow_parking();
+        let root = std::env::temp_dir().join(format!(
+            "rustgrid-query-run-{}-{}",
+            std::process::id(),
+            crate::form::now_nanos()
+        ));
+        std::fs::create_dir_all(&root).expect("create the test directory");
+        let database = root.join("shop.db");
+        std::fs::File::create(&database).expect("create the test database");
+        let path = Some(database.to_string_lossy().into_owned());
+        let driver = Arc::new(rustgrid_sqlite::SqliteDriver::new());
+        let config = rustgrid_core::ConnectionConfig {
+            driver: DriverId::new("sqlite"),
+            host: String::new(),
+            port: 0,
+            username: String::new(),
+            password: None,
+            database: path.clone(),
+            options: Default::default(),
+            settings: Default::default(),
+        };
+        let connection: Arc<dyn Connection> = tokio::runtime::Runtime::new()
+            .expect("tokio runtime")
+            .block_on(async { rustgrid_core::Driver::connect(&*driver, &config).await })
+            .map(Arc::from)
+            .expect("connect");
+        let mut registry = DriverRegistry::new();
+        registry.register(driver);
+        let app = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let config = Arc::new(ConfigStore::with_root(root.join("config")));
+            cx.new(|cx| AppView::new(Arc::new(registry), config, Arc::new(Runtime::new()), cx))
+        });
+        app.update(cx, |app, cx| {
+            let mut node = postgres_node();
+            node.profile.driver = DriverId::new("sqlite");
+            node.profile.database = path;
+            node.status = ConnectionStatus::Connected(connection);
+            app.connections.push(node);
+            app.open_query_with(Some(0), None, None, cx);
+        });
+        (app, root)
+    }
+
+    fn run_sql(app: &Entity<AppView>, sql: &str, cx: &mut gpui::TestAppContext) {
+        app.update(cx, |app, cx| {
+            app.queries[0].sql = sql.into();
+            app.queries[0].caret = 0;
+            app.queries[0].anchor = 0;
+            app.run_query(RunScope::SelectionOrAll, cx);
+            assert!(app.queries[0].running);
+        });
+    }
+
+    fn wait_for(
+        app: &Entity<AppView>,
+        cx: &mut gpui::TestAppContext,
+        done: impl Fn(&AppView, &App) -> bool,
+    ) {
+        for _ in 0..200 {
+            cx.run_until_parked();
+            if app.read_with(cx, |app, cx| done(app, cx)) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        panic!("the app never reached the expected state");
+    }
+
+    #[gpui_kit::test]
+    fn stop_ends_the_statement_and_the_next_run_works(cx: &mut gpui::TestAppContext) {
+        let (app, root) = app_with_sqlite(cx);
+        run_sql(
+            &app,
+            "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) \
+             SELECT count(*) FROM n",
+            cx,
+        );
+        // Let the statement reach SQLite.
+        for _ in 0..20 {
+            cx.run_until_parked();
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        app.update(cx, |app, cx| {
+            app.stop_query(cx);
+            assert!(!app.queries[0].running);
+            assert_eq!(
+                app.queries[0].result_error.as_deref(),
+                Some(t!("query.stopping").as_ref())
+            );
+        });
+        wait_for(&app, cx, |app, _| {
+            app.queries[0].result_error.as_deref() == Some(t!("query.stopped").as_ref())
+        });
+
+        run_sql(&app, "SELECT 1", cx);
+        wait_for(&app, cx, |app, _| !app.queries[0].running);
+        app.read_with(cx, |app, _| {
+            assert!(app.queries[0].result_error.is_none());
+            assert_eq!(app.queries[0].results[0].row_count, 1);
+        });
+        let _ = std::fs::remove_dir_all(root);
     }
 }

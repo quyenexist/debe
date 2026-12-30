@@ -12,6 +12,7 @@ rustgrid-core.workspace = true
 async-trait.workspace = true
 encoding_rs.workspace = true
 sqlx = { workspace = true, features = ["sqlite"] }
+tokio.workspace = true
 
 [dev-dependencies]
 tokio.workspace = true
