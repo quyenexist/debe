@@ -240,6 +240,11 @@ impl AppView {
             let footer_cancel = app.downgrade();
             let ok_label = confirm_label.clone();
             let busy_label = confirm_label.clone();
+            // An unsolicited MCP prompt must never capture Enter from a query being typed.
+            #[cfg(unix)]
+            let explicit_click = matches!(app.read(cx).delete_confirm, Some(DeleteConfirm::Mcp(_)));
+            #[cfg(not(unix))]
+            let explicit_click = false;
 
             let dialog = dialog
                 .entrance(DIALOG_ENTRANCE)
@@ -315,6 +320,9 @@ impl AppView {
                         .cancel_text(t!("form.cancel").to_string())
                         .show_cancel(true)
                         .on_ok(move |_, _, cx| {
+                            if explicit_click {
+                                return false;
+                            }
                             let _ = on_ok.update(cx, |app, cx| app.confirm_delete(cx));
                             true
                         })
@@ -2642,6 +2650,8 @@ impl AppView {
                     t!("grid.delete_button", count = count).to_string(),
                 )
             }
+            #[cfg(unix)]
+            Some(DeleteConfirm::Mcp(review)) => review.labels(),
             Some(DeleteConfirm::EnableMcp { name, .. }) => (
                 t!("mcp.enable").to_string(),
                 t!("mcp.confirm", name = name.clone()).to_string(),

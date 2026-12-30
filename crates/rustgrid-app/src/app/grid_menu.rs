@@ -156,7 +156,7 @@ impl GridView {
 
     /// The edit value of a cell: a staged edit/insert value if present, otherwise the loaded
     /// `CellValue`. `None` is SQL `NULL`.
-    fn cell_edit_value(&self, row: usize, col: usize) -> Option<String> {
+    pub(super) fn cell_edit_value(&self, row: usize, col: usize) -> Option<String> {
         if col >= self.state.visible_columns {
             return None;
         }

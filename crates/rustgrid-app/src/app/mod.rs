@@ -2386,6 +2386,8 @@ enum DeleteConfirm {
     Rows { grid_id: u64, rows: Vec<usize> },
     /// The generic confirmation dialog also guards sharing a saved profile.
     EnableMcp { id: String, name: String },
+    #[cfg(unix)]
+    Mcp(Box<mcp::Review>),
     /// Delete a connection (and its open grids/query tabs).
     Connection { index: usize },
     /// Delete a connection-tree group (its connections are kept, only ungrouped).
@@ -3848,6 +3850,10 @@ impl AppView {
                 let _ = this.update(cx, |view, cx| view.restore_session(cx));
             })
             .detach();
+        }
+        #[cfg(unix)]
+        if ConfigStore::new().is_ok_and(|c| c.root() == config.root()) {
+            Self::start_mcp(&runtime, cx);
         }
         // A later launch that was handed a file (dragging it onto RustGrid.exe) cannot open a
         // window of its own — the single-instance guard stops it — so it drops the path into a
