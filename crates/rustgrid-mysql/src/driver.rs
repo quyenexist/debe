@@ -144,7 +144,7 @@ impl Driver for MysqlDriver {
     }
 
     async fn connect(&self, config: &ConnectionConfig) -> Result<Box<dyn Connection>> {
-        connect(config, Engine::MySql).await
+        Ok(Box::new(connect(config, Engine::MySql).await?))
     }
 }
 
@@ -212,14 +212,14 @@ impl Driver for MariaDbDriver {
     }
 
     async fn connect(&self, config: &ConnectionConfig) -> Result<Box<dyn Connection>> {
-        connect(config, Engine::MariaDb).await
+        Ok(Box::new(connect(config, Engine::MariaDb).await?))
     }
 }
 
 /// Open a pooled connection to `config` for the requested engine flavour. Shared by both drivers:
 /// the pool setup, TLS, tunnel and session initialization are identical; only the engine-specific
 /// session SQL differs.
-async fn connect(config: &ConnectionConfig, engine: Engine) -> Result<Box<dyn Connection>> {
+pub(crate) async fn connect(config: &ConnectionConfig, engine: Engine) -> Result<MysqlConnection> {
     let mut engine = engine;
     let settings = &config.settings;
 
@@ -395,7 +395,7 @@ async fn connect(config: &ConnectionConfig, engine: Engine) -> Result<Box<dyn Co
         .await
         .map_err(map_connect_error)?;
 
-    Ok(Box::new(MysqlConnection::new(
+    Ok(MysqlConnection::new(
         pool,
         engine,
         tunnel,
@@ -403,7 +403,7 @@ async fn connect(config: &ConnectionConfig, engine: Engine) -> Result<Box<dyn Co
         needs_database,
         legacy_catalog,
         query_timeout,
-    )))
+    ))
 }
 
 /// How long a pooled connection may sit idle when the profile sets no keep-alive. The pool's

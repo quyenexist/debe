@@ -5012,6 +5012,37 @@ mod foreign_key_rule_tests {
     }
 }
 
+impl MysqlConnection {
+    /// Run one prepared statement in a fresh read-only session. No profile startup SQL.
+    /// The caller validates statement policy and stops the stream by returning false.
+    pub async fn read_stream(
+        mut config: rustgrid_core::ConnectionConfig,
+        sql: String,
+        mut consume: impl FnMut(&[ColumnInfo], Vec<CellValue>) -> bool + Send,
+    ) -> Result<()> {
+        config.settings.init_sql.clear();
+        config.settings.read_only = true;
+        let db = crate::driver::connect(&config, Engine::MySql).await?;
+        let mut conn = db.pool.acquire().await.map_err(map_query_error)?;
+        conn.close_on_drop();
+        let mut stream = sqlx::query(AssertSqlSafe(sql)).fetch(&mut *conn);
+        let mut layout = None;
+        while let Some(row) = stream.try_next().await.map_err(map_query_error)? {
+            let (columns, kinds) =
+                layout.get_or_insert_with(|| (columns_from_row(&row), cell_kinds(&row)));
+            let cells = kinds
+                .iter()
+                .enumerate()
+                .map(|(i, kind)| decode_cell_typed(&row, i, *kind))
+                .collect();
+            if !consume(columns, cells) {
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
