@@ -22,6 +22,13 @@ use gpui_kit::base::SelectableText;
 use std::io::Read as _;
 use std::time::Duration;
 
+/// Whether this build looks for and installs newer releases.
+///
+/// Off for the DeBe fork: the hosts below publish upstream RustGrid, so an update would replace DeBe
+/// with a different app. Turn it on only after pointing them at a DeBe release that ships
+/// `latest.json`. While off, nothing here touches the network and 选项 → 关于 hides its controls.
+const UPDATES_ENABLED: bool = false;
+
 /// The GitHub repository whose Releases are checked.
 const REPO_OWNER: &str = "yisier";
 const REPO_NAME: &str = "rustgrid";
@@ -507,6 +514,9 @@ impl AppView {
         replace: bool,
         cx: &mut Context<'_, Self>,
     ) {
+        if !UPDATES_ENABLED {
+            return;
+        }
         if matches!(
             self.update_status,
             UpdateStatus::Downloading | UpdateStatus::Installed
@@ -605,7 +615,10 @@ impl AppView {
     /// drains it into `update_progress` so the titlebar and the 关于 page reflect the download
     /// live. The channel closes when the install finishes, which also ends the drain task.
     pub(super) fn install_update(&mut self, cx: &mut Context<'_, Self>) {
-        if self.update_status.is_busy() || matches!(self.update_status, UpdateStatus::Installed) {
+        if !UPDATES_ENABLED
+            || self.update_status.is_busy()
+            || matches!(self.update_status, UpdateStatus::Installed)
+        {
             return;
         }
         self.update_status = UpdateStatus::Downloading;
@@ -927,30 +940,33 @@ impl AppView {
                     )
                     .child(self.about_github_link(theme)),
             )
-            .child(section_label(theme, t!("about.update").to_string()))
-            .child(
-                settings_card(theme)
-                    .child(setting_row(
-                        "about-source",
-                        theme,
-                        t!("about.update_source").to_string(),
-                        None,
-                        source,
-                        true,
-                    ))
+            .when(UPDATES_ENABLED, |element| {
+                element
+                    .child(section_label(theme, t!("about.update").to_string()))
                     .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap_3()
-                            .w_full()
-                            .px(px(14.0))
-                            .py(px(11.0))
-                            .child(status)
-                            .child(actions),
-                    ),
-            )
+                        settings_card(theme)
+                            .child(setting_row(
+                                "about-source",
+                                theme,
+                                t!("about.update_source").to_string(),
+                                None,
+                                source,
+                                true,
+                            ))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap_3()
+                                    .w_full()
+                                    .px(px(14.0))
+                                    .py(px(11.0))
+                                    .child(status)
+                                    .child(actions),
+                            ),
+                    )
+            })
             // The newer release's changelog — and only while there is one to describe (see
             // `changelog_panel`).
             .when_some(self.changelog_panel(theme), |element, panel| {
