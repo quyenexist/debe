@@ -221,7 +221,8 @@ async fn server_session_is_read_only() {
 #[test]
 #[ignore = "Requires local Redis and PostgreSQL fixtures"]
 fn postgres_and_redis_stdio() {
-    let mut c = Client::new(1, "fixture-only");
+    let password = std::env::var("RG_TEST_PASSWORD").unwrap();
+    let mut c = Client::new(1, &password);
     let store = ConfigStore::with_root(c.root.path());
     let mut p = store.load_profiles().unwrap().remove(0);
     p.settings.tls.mode = rustgrid_core::TlsMode::Disabled;
@@ -238,7 +239,7 @@ fn postgres_and_redis_stdio() {
         .save_secrets(
             &["demo", "cache"]
                 .into_iter()
-                .map(|id| (id.into(), "fixture-only".into()))
+                .map(|id| (id.into(), password.clone()))
                 .collect(),
         )
         .unwrap();
@@ -309,7 +310,13 @@ fn postgres_and_redis_stdio() {
     );
     let log = std::fs::read_to_string(store.root().join("mcp-audit.jsonl")).unwrap();
     assert!(log.contains("redis_get") && log.contains("\"ok\":false"));
-    for secret in ["fixture-only", "test:one", "test-value", "SELECT", "hello"] {
+    for secret in [
+        password.as_str(),
+        "test:one",
+        "test-value",
+        "SELECT",
+        "hello",
+    ] {
         assert!(!log.contains(secret));
     }
 }
