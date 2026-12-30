@@ -21,7 +21,7 @@ pub(crate) fn parse_filter(
     }
     let dialect = crate::sql::sqlparser_dialect(dialect);
     let mut parser = Parser::new(&*dialect).try_with_sql(text).ok()?;
-    parser.parse_keyword(Keyword::WHERE);
+    let _ = parser.parse_keyword(Keyword::WHERE);
     let expr = parser.parse_expr().ok()?;
     if parser.peek_token().token != Token::EOF {
         return None;
