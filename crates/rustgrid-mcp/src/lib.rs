@@ -1,4 +1,6 @@
 //! Shared read-only request path for standalone stdio and desktop-hosted sessions.
+#[cfg(unix)]
+pub mod bridge;
 mod policy;
 pub mod profiles;
 use profiles::Reply;
@@ -30,6 +32,8 @@ pub enum Tool {
     ExplainQuery,
     RedisGet,
     RedisScan,
+    OpenInEditor,
+    GetContext,
 }
 #[derive(Serialize, Deserialize)]
 pub struct Request {
@@ -39,6 +43,17 @@ pub struct Request {
     pub input: String,
 }
 
+impl Request {
+    fn is_gui(&self) -> bool {
+        matches!(self.tool, Tool::OpenInEditor | Tool::GetContext)
+    }
+}
+#[cfg(not(unix))]
+impl Backend {
+    pub async fn dispatch(self: &Arc<Self>, req: Request) -> Reply<String> {
+        self.handle(req).await
+    }
+}
 const FAIL: &str = "Database read failed. Check credentials, permissions, database and input.";
 const MAX_BYTES: usize = 1_000_000;
 fn cell(c: CellValue) -> Value {
@@ -159,6 +174,9 @@ impl Backend {
 
     async fn execute(&self, r: &Request) -> Reply<String> {
         use Tool::*;
+        if r.is_gui() {
+            return Err("Open the RustGrid desktop build with local IPC support".into());
+        }
         if matches!(r.tool, ListConnections) {
             return profiles::list();
         }

@@ -11,7 +11,7 @@ const BIN: &str = env!("CARGO_BIN_EXE_rustgrid-mcp");
 struct Client {
     child: Child,
     reader: BufReader<ChildStdout>,
-    root: tempfile::TempDir,
+    root: std::sync::Arc<tempfile::TempDir>,
     id: u32,
 }
 
@@ -46,6 +46,9 @@ impl Client {
         store
             .save_secrets(&[("demo".into(), password.into())].into())
             .unwrap();
+        Self::start(std::sync::Arc::new(root))
+    }
+    fn start(root: std::sync::Arc<tempfile::TempDir>) -> Self {
         let mut child = Command::new(BIN)
             .env("RUSTGRID_CONFIG_DIR", root.path())
             .stdin(Stdio::piped())
@@ -114,7 +117,7 @@ fn discovery_and_revocation() {
             .as_array()
             .unwrap()
             .len(),
-        10
+        12
     );
     assert_eq!(
         c.ok("list_connections", json!({})),
@@ -126,6 +129,14 @@ fn discovery_and_revocation() {
         c.ok("list_connections", json!({})),
         json!({"connections":[{"id":"demo","name":"Fixture","driver":"mysql"}]})
     );
+    for tool in ["open_in_editor", "get_context"] {
+        let args = if tool == "open_in_editor" {
+            json!({"connection_id":"demo","sql":"SELECT 1"})
+        } else {
+            json!({"connection_id":"demo","kind":"selected_rows"})
+        };
+        assert_eq!(c.call(tool, args)["isError"], true);
+    }
     assert!(c.admin("--revoke", "demo"));
     assert_eq!(
         c.ok("list_connections", json!({})),
@@ -250,6 +261,24 @@ fn postgres_and_redis_stdio() {
         .map(|_| c.ok("query", pid.clone())["rows"][0][0].as_i64().unwrap())
         .collect();
     assert!(ids.len() <= 5);
+    #[cfg(unix)]
+    {
+        let mut second = Client::start(c.root.clone());
+        let second_ids: std::collections::BTreeSet<_> = (0..6)
+            .map(|_| {
+                second.ok("query", pid.clone())["rows"][0][0]
+                    .as_i64()
+                    .unwrap()
+            })
+            .collect();
+        assert!(
+            !second_ids.is_disjoint(&ids),
+            "MCP clients did not reuse the same PostgreSQL backend"
+        );
+        assert!(c.admin("--revoke", "demo"));
+        assert_eq!(second.call("query", pid.clone())["isError"], true);
+        assert!(c.admin("--allow", "demo"));
+    }
     for sql in [
         "UPDATE sample SET label='changed'",
         "SELECT pg_sleep(1)",
