@@ -1,5 +1,7 @@
 # MySQL MCP V1
 
+Historical design. See [current installation, permissions and test harness](MCP.md) for V2 through V4.
+
 ## Delivery plan
 
 1. **Workspace and transport.** Ship a separate rustgrid-mcp binary using rmcp over stdio. Keep GUI startup independent. Verify initialization and tool discovery in both clients.
