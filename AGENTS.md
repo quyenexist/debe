@@ -33,8 +33,8 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   scripts). **No sqlx / GPUI / OS deps.**
 - `crates/rustgrid-config` — OS config dir + migrations: `connections.json`, `settings.json`,
   `queries.json`, `backups.json`, `transfers.json`, `databases.json`, `session.json`,
-  `data-dir.json`, encrypted `secrets.json` + `secret.key` (XChaCha20-Poly1305 keyed by profile
-  id; passwords never in profile). `secret.key` holds the raw key or, after the opt-in Options
+  `data-dir.json`, `ssh-hosts.json` (trusted SSH host keys), encrypted `secrets.json` +
+  `secret.key` (XChaCha20-Poly1305 keyed by profile id; passwords never in profile). `secret.key` holds the raw key or, after the opt-in Options
   switch, a `keychain:v1:<fingerprint>` reference (`keychain.rs`); it stays opt-in because macOS
   refuses the entry to every other ad-hoc signed build. An unreadable key must fail, never be
   regenerated over existing secrets. `transfer.rs` imports/exports connections (`.rgc` with groups,
@@ -48,7 +48,9 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   `rustgrid-postgresql` (sqlx postgres, pool per database), `rustgrid-oracle` (oracledb),
   `rustgrid-clickhouse` (HTTP client), `rustgrid-redis` (redis-rs, RESP2), `rustgrid-mongodb`
   (official driver), `rustgrid-odbc` (default app feature `driver-odbc`, runtime ODBC manager),
-  `rustgrid-tunnel` (shared SSH/SOCKS5/HTTP used by network drivers).
+  `rustgrid-tunnel` (shared SSH/SOCKS5/HTTP used by network drivers). SSH layers check the
+  server's host key before authenticating and fail with `Error::SshHostKey`; a process that never
+  calls `rustgrid_config::install_ssh_host_key_lookup` refuses every SSH server.
 - `vendor/*` — patched crates via `[patch.crates-io]`: `sqlx-mysql` (middleware fixes: no
   `CLIENT_DEPRECATE_EOF`, `select_database`, `server_version_string`), `libsqlite3-sys`
   (SQLCipher + libtomcrypt, no OpenSSL/Perl), `oracledb`/`tiberius` (rustls `ring`, no aws-lc),

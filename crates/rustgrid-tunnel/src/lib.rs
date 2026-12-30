@@ -13,7 +13,10 @@ use std::time::Duration;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
-use rustgrid_core::{TunnelAuth, TunnelKind, TunnelLayer};
+use rustgrid_core::{
+    Error, Result, SshHostKey, SshHostKeyIssue, TunnelAuth, TunnelKind, TunnelLayer,
+    trusted_ssh_host_key,
+};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::task::JoinHandle;
@@ -36,17 +39,17 @@ impl Tunnel {
         layers: Vec<TunnelLayer>,
         target_host: String,
         target_port: u16,
-    ) -> Result<Self, String> {
+    ) -> Result<Self> {
         // Open the first remote stream eagerly so handshake/proxy errors (bad credentials,
         // unsupported algorithms, unreachable target) reach the user instead of surfacing later as
         // a generic EOF from the database driver. The stream is reused by the first local client.
         let first_stream = open_stream(&layers, (&target_host, target_port)).await?;
-        let listener = TcpListener::bind(("127.0.0.1", 0))
-            .await
-            .map_err(|error| format!("could not start the tunnel listener: {error}"))?;
+        let listener = TcpListener::bind(("127.0.0.1", 0)).await.map_err(|error| {
+            Error::Connection(format!("could not start the tunnel listener: {error}"))
+        })?;
         let local_port = listener
             .local_addr()
-            .map_err(|error| format!("could not read the tunnel port: {error}"))?
+            .map_err(|error| Error::Connection(format!("could not read the tunnel port: {error}")))?
             .port();
 
         let task = tokio::spawn(async move {
@@ -86,15 +89,15 @@ impl Drop for Tunnel {
 }
 
 /// Dial the first layer, then hand the socket off through every layer until it reaches `target`.
-async fn open_stream(layers: &[TunnelLayer], target: (&str, u16)) -> Result<Stream, String> {
+async fn open_stream(layers: &[TunnelLayer], target: (&str, u16)) -> Result<Stream> {
     let first = &layers[0];
     let tcp = TcpStream::connect((first.host.as_str(), first.port))
         .await
         .map_err(|error| {
-            format!(
+            Error::Connection(format!(
                 "could not reach the tunnel server {}:{}: {error}",
                 first.host, first.port
-            )
+            ))
         })?;
     let _ = tcp.set_nodelay(true);
 
@@ -105,26 +108,72 @@ async fn open_stream(layers: &[TunnelLayer], target: (&str, u16)) -> Result<Stre
             .map(|next| (next.host.as_str(), next.port))
             .unwrap_or(target);
         stream = match layer.kind {
-            TunnelKind::Ssh => ssh_handshake(stream, layer, next).await?,
-            TunnelKind::Socks5 => socks5_connect(stream, layer, next).await?,
-            TunnelKind::Http => http_connect(stream, layer, next).await?,
+            TunnelKind::Ssh => {
+                ssh_handshake(stream, layer, &host_identity(&layers[..=index]), next).await?
+            }
+            TunnelKind::Socks5 => socks5_connect(stream, layer, next)
+                .await
+                .map_err(Error::Connection)?,
+            TunnelKind::Http => http_connect(stream, layer, next)
+                .await
+                .map_err(Error::Connection)?,
         };
     }
     Ok(stream)
 }
 
-/// The russh client handler. It accepts any host key; the connection is still encrypted, but the
-/// server identity is not pinned.
-struct Client;
+/// The name a server's key is trusted under: its address, prefixed with the layers it is reached
+/// through, because a private address only identifies a server from where it is dialed.
+fn host_identity(layers: &[TunnelLayer]) -> String {
+    layers
+        .iter()
+        .map(|layer| format!("{}:{}", layer.host.trim().to_lowercase(), layer.port))
+        .collect::<Vec<_>>()
+        .join(" > ")
+}
 
-impl russh::client::Handler for Client {
-    type Error = russh::Error;
+/// The russh client handler: accepts only the trusted host key. russh calls it during the key
+/// exchange, before authentication, so a refused server never sees a credential.
+struct HostKeyCheck {
+    host: String,
+    trusted: Option<SshHostKey>,
+}
+
+impl russh::client::Handler for HostKeyCheck {
+    type Error = SshError;
 
     async fn check_server_key(
         &mut self,
-        _server_public_key: &russh::keys::PublicKeyOrCertificate,
-    ) -> Result<bool, Self::Error> {
-        Ok(true)
+        server_public_key: &russh::keys::PublicKeyOrCertificate,
+    ) -> std::result::Result<bool, Self::Error> {
+        let key = server_public_key.public_key();
+        let offered = SshHostKey {
+            algorithm: key.algorithm().to_string(),
+            fingerprint: key.fingerprint(russh::keys::HashAlg::Sha256).to_string(),
+        };
+        // The fingerprint covers the key type, so it alone decides.
+        if let Some(trusted) = &self.trusted
+            && trusted.fingerprint == offered.fingerprint
+        {
+            return Ok(true);
+        }
+        Err(SshError::HostKey(Box::new(SshHostKeyIssue {
+            host: self.host.clone(),
+            offered,
+            trusted: self.trusted.clone(),
+        })))
+    }
+}
+
+#[derive(Debug)]
+enum SshError {
+    HostKey(Box<SshHostKeyIssue>),
+    Protocol(russh::Error),
+}
+
+impl From<russh::Error> for SshError {
+    fn from(error: russh::Error) -> Self {
+        Self::Protocol(error)
     }
 }
 
@@ -132,7 +181,7 @@ impl russh::client::Handler for Client {
 /// the channel stream, because dropping the handle would tear the session (and the channel) down.
 struct SshStream {
     stream: russh::ChannelStream<russh::client::Msg>,
-    _session: russh::client::Handle<Client>,
+    _session: russh::client::Handle<HostKeyCheck>,
 }
 
 impl AsyncRead for SshStream {
@@ -173,8 +222,19 @@ impl AsyncWrite for SshStream {
 /// fallbacks so older SSH servers (OpenSSH < 7, older Dropbear, network devices) can still be
 /// reached. Without these, servers offering only SHA-1 KEX/MAC or CBC ciphers fail every
 /// connection with "No common ... algorithm".
-fn ssh_client_config() -> Arc<russh::client::Config> {
+///
+/// The trusted key's type is asked for first: a server that later gains a second host key would
+/// otherwise present that one and look as if it had changed.
+fn ssh_client_config(trusted: Option<&SshHostKey>) -> Arc<russh::client::Config> {
     let mut preferred = russh::Preferred::default();
+    if let Some(trusted) = trusted {
+        // RSA appears once per signature hash (`rsa-sha2-512`, ...) but is one key type.
+        let is_rsa = trusted.algorithm == "ssh-rsa";
+        preferred.key.to_mut().sort_by_key(|algorithm| {
+            !(algorithm.to_string() == trusted.algorithm
+                || (is_rsa && matches!(algorithm, russh::keys::Algorithm::Rsa { .. })))
+        });
+    }
     preferred.kex.to_mut().extend([
         russh::kex::ECDH_SHA2_NISTP256,
         russh::kex::ECDH_SHA2_NISTP384,
@@ -199,17 +259,39 @@ fn ssh_client_config() -> Arc<russh::client::Config> {
     })
 }
 
-/// Authenticate an SSH session over `stream` and open a `direct-tcpip` channel to `target`.
+/// Check the server's host key, authenticate an SSH session over `stream` and open a
+/// `direct-tcpip` channel to `target`.
 async fn ssh_handshake(
     stream: Stream,
     layer: &TunnelLayer,
+    host: &str,
     target: (&str, u16),
-) -> Result<Stream, String> {
-    let config = ssh_client_config();
-    let mut session = russh::client::connect_stream(config, stream, Client)
+) -> Result<Stream> {
+    // An unreadable trust store must not turn a changed key into an unknown one.
+    let trusted = trusted_ssh_host_key(host).map_err(Error::Config)?;
+    let config = ssh_client_config(trusted.as_ref());
+    let check = HostKeyCheck {
+        host: host.to_string(),
+        trusted,
+    };
+    let session = russh::client::connect_stream(config, stream, check)
         .await
-        .map_err(|error| format!("SSH handshake failed: {error}"))?;
+        .map_err(|error| match error {
+            SshError::HostKey(issue) => Error::SshHostKey(issue),
+            SshError::Protocol(error) => {
+                Error::Connection(format!("SSH handshake failed: {error}"))
+            }
+        })?;
+    ssh_forward(session, layer, target)
+        .await
+        .map_err(Error::Connection)
+}
 
+async fn ssh_forward(
+    mut session: russh::client::Handle<HostKeyCheck>,
+    layer: &TunnelLayer,
+    target: (&str, u16),
+) -> std::result::Result<Stream, String> {
     let auth = if layer.auth == TunnelAuth::KeyFile {
         let key = russh::keys::load_secret_key(layer.key_path.trim(), None)
             .map_err(|error| format!("could not read the SSH key {}: {error}", layer.key_path))?;
@@ -256,7 +338,7 @@ async fn http_connect(
     mut stream: Stream,
     layer: &TunnelLayer,
     target: (&str, u16),
-) -> Result<Stream, String> {
+) -> std::result::Result<Stream, String> {
     let authority = format!("{}:{}", target.0, target.1);
     let mut request = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n");
     if !layer.username.is_empty() {
@@ -306,7 +388,7 @@ async fn socks5_connect(
     mut stream: Stream,
     layer: &TunnelLayer,
     target: (&str, u16),
-) -> Result<Stream, String> {
+) -> std::result::Result<Stream, String> {
     let use_auth = !layer.username.is_empty();
 
     // Method negotiation: offer no-auth, plus username/password when credentials are set.
@@ -416,7 +498,7 @@ mod tests {
 
     #[test]
     fn ssh_config_keeps_modern_algorithms_first_and_appends_legacy_fallbacks() {
-        let config = ssh_client_config();
+        let config = ssh_client_config(None);
         let defaults = russh::Preferred::default();
 
         assert_eq!(

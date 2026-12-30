@@ -350,8 +350,7 @@ impl Driver for OracleDriver {
                 config.host.clone(),
                 config.port,
             )
-            .await
-            .map_err(Error::Connection)?;
+            .await?;
             ("127.0.0.1".to_string(), tunnel.local_port(), Some(tunnel))
         };
 

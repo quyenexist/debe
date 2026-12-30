@@ -98,9 +98,8 @@ impl MongoConnection {
         let tunnel = if options.tunnel.is_empty() {
             None
         } else {
-            let tunnel = Tunnel::start(options.tunnel.clone(), target_host.clone(), target_port)
-                .await
-                .map_err(Error::Connection)?;
+            let tunnel =
+                Tunnel::start(options.tunnel.clone(), target_host.clone(), target_port).await?;
             target_host = "127.0.0.1".to_string();
             target_port = tunnel.local_port();
             Some(tunnel)

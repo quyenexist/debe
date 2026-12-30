@@ -63,6 +63,7 @@ fn main() {
     let config = Arc::new(
         rustgrid_config::ConfigStore::new().expect("failed to resolve the configuration directory"),
     );
+    rustgrid_config::install_ssh_host_key_lookup();
     install_crash_log(config.root());
     let runtime = Arc::new(Runtime::new());
 

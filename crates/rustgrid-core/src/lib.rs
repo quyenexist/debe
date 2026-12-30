@@ -15,7 +15,8 @@ pub mod script;
 pub mod sequence;
 pub mod spatial;
 pub mod split;
-pub mod sync;
+pub mod ssh_host;
+mod sync;
 pub mod user;
 pub mod view;
 
@@ -54,6 +55,9 @@ pub use registry::{BuiltinDriverSource, DriverRegistry, DriverSource};
 pub use routine::{RoutineDetails, RoutineEdit, RoutineInfo, RoutineKind};
 pub use script::{TableScript, table_script};
 pub use sequence::{SequenceInfo, SequenceStartEdit};
+pub use ssh_host::{
+    SshHostKey, SshHostKeyIssue, SshHostKeyLookup, set_ssh_host_key_lookup, trusted_ssh_host_key,
+};
 pub use sync::{
     CellChange, DataDiff, RowChange, RowChangeKind, SchemaChange, SchemaChangeKind,
     column_type_text, delete_row_change, diff_columns, diff_rows, diff_schema, insert_row_change,

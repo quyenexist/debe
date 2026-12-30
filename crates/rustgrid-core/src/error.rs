@@ -19,6 +19,11 @@ pub enum Error {
     #[error("authentication required")]
     AuthenticationRequired,
 
+    /// An SSH tunnel server presented a host key that is unknown or differs from the trusted one.
+    /// Nothing was sent to it. The app asks the user; a process without a UI reports the failure.
+    #[error("{0}")]
+    SshHostKey(Box<crate::SshHostKeyIssue>),
+
     #[error("{0}")]
     Query(String),
 

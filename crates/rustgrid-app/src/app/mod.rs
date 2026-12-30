@@ -1,5 +1,5 @@
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -1595,6 +1595,8 @@ enum TestStatus {
     Testing,
     Success,
     Failed(String),
+    /// The SSH tunnel server's host key needs the user's decision.
+    HostKey(Box<host_key::HostKeyPrompt>),
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -2533,6 +2535,8 @@ enum DialogKind {
     /// The 新建/设计集合 dialog (document-store engines).
     Collection,
     Password,
+    /// An SSH tunnel server's unknown or changed host key.
+    HostKey,
     SaveQuery,
     Error,
     Confirm,
@@ -3070,6 +3074,8 @@ pub struct AppView {
     form_focus: FocusHandle,
     caret_visible: bool,
     password_prompt: Option<PasswordPrompt>,
+    /// SSH host keys to ask about, one connection at a time.
+    host_key_prompts: VecDeque<host_key::HostKeyPrompt>,
     password_focus_pending: bool,
     rename_edit: Option<RenameEdit>,
     rename_blur: Option<Subscription>,
@@ -3612,6 +3618,7 @@ mod grid_value;
 mod grid_view;
 mod grid_where;
 mod groups;
+mod host_key;
 mod import;
 mod info_pane;
 mod keymap;
@@ -4201,6 +4208,7 @@ impl AppView {
             form_focus: cx.focus_handle(),
             caret_visible: true,
             password_prompt: None,
+            host_key_prompts: VecDeque::new(),
             password_focus_pending: false,
             rename_edit: None,
             rename_blur: None,

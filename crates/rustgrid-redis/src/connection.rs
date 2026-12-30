@@ -282,9 +282,7 @@ impl RedisConnection {
                         .to_string(),
                 ));
             }
-            let tunnel = Tunnel::start(config.settings.tunnel.clone(), host.clone(), port)
-                .await
-                .map_err(Error::Connection)?;
+            let tunnel = Tunnel::start(config.settings.tunnel.clone(), host.clone(), port).await?;
             ("127.0.0.1".to_string(), tunnel.local_port(), Some(tunnel))
         } else {
             return Err(Error::Config(

@@ -232,9 +232,8 @@ pub(crate) async fn connect(config: &ConnectionConfig, engine: Engine) -> Result
     let (host, port, tunnel) = if settings.tunnel.is_empty() {
         (config.host.clone(), config.port, None)
     } else {
-        let tunnel = Tunnel::start(settings.tunnel.clone(), config.host.clone(), config.port)
-            .await
-            .map_err(Error::Connection)?;
+        let tunnel =
+            Tunnel::start(settings.tunnel.clone(), config.host.clone(), config.port).await?;
         ("127.0.0.1".to_string(), tunnel.local_port(), Some(tunnel))
     };
 

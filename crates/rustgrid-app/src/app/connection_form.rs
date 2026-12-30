@@ -284,7 +284,7 @@ impl AppView {
             }))
             .child(self.form_titlebar())
             .child(self.form_tab_strip(cx))
-            .child(self.form_error_banner())
+            .child(self.form_error_banner(cx))
             .child(
                 div()
                     .id("form-page")
@@ -322,7 +322,7 @@ impl AppView {
 
     /// A fixed error strip under the tab bar. The page body scrolls, so a message rendered at
     /// the bottom of a page could be off-screen; this keeps a failed 测试连接 / 保存 visible.
-    fn form_error_banner(&self) -> AnyElement {
+    fn form_error_banner(&self, cx: &mut Context<'_, Self>) -> AnyElement {
         let theme = self.theme;
         match &self.test_status {
             TestStatus::Failed(error) => div()
@@ -341,6 +341,7 @@ impl AppView {
                         .child(SelectableText::new("form-error", error.clone())),
                 )
                 .into_any_element(),
+            TestStatus::HostKey(prompt) => self.form_host_key_strip(prompt, cx),
             _ => div().into_any_element(),
         }
     }
@@ -2742,7 +2743,7 @@ impl AppView {
                         .child(t!("form.test_success").to_string()),
                 );
             }
-            TestStatus::Failed(_) => {
+            TestStatus::Failed(_) | TestStatus::HostKey(_) => {
                 status = status.child(
                     div()
                         .text_size(px(12.0))

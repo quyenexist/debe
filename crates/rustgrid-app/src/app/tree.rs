@@ -564,6 +564,8 @@ impl AppView {
                                 save_password: true,
                             });
                             view.password_focus_pending = true;
+                        } else if let Error::SshHostKey(issue) = error {
+                            view.ask_host_key(profile.id.clone(), *issue);
                         } else {
                             // Surface the failure in a dialog rather than dumping the (often long)
                             // driver message under the tree node.

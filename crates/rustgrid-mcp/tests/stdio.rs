@@ -338,3 +338,44 @@ fn postgres_and_redis_stdio() {
         assert!(!log.contains(secret));
     }
 }
+
+#[test]
+#[ignore = "needs an SSH server; see rustgrid-tunnel/tests/live_ssh_host_key.rs"]
+fn an_untrusted_ssh_server_is_refused_with_its_key() {
+    let port: u16 = std::env::var("RUSTGRID_SSH_PORT")
+        .unwrap_or_else(|_| "2222".into())
+        .parse()
+        .unwrap();
+    let mut client = Client::new(1, "unused");
+    let store = ConfigStore::with_root(client.root.path());
+    let mut profiles = store.load_profiles().unwrap();
+    profiles[0].settings.tunnel = vec![rustgrid_core::TunnelLayer {
+        host: "127.0.0.1".into(),
+        port,
+        username: "tester".into(),
+        password: std::env::var("RUSTGRID_SSH_PASSWORD").expect("RUSTGRID_SSH_PASSWORD"),
+        ..rustgrid_core::TunnelLayer::new(rustgrid_core::TunnelKind::Ssh)
+    }];
+    store.save_profiles(&profiles).unwrap();
+    assert!(client.admin("--allow", "demo"));
+
+    let host = format!("127.0.0.1:{port}");
+    let arguments = json!({"connection_id":"demo"});
+    let refused = client.call("list_databases", arguments.clone()).to_string();
+    assert!(
+        refused.contains(&format!("SSH host key of {host} is not trusted: ssh-")),
+        "{refused}"
+    );
+
+    // Trusting it in the app reaches this running server: now only the database is missing.
+    let words: Vec<_> = refused.split_whitespace().collect();
+    let at = words.iter().position(|word| *word == "trusted:").unwrap();
+    let key = rustgrid_core::SshHostKey {
+        algorithm: words[at + 1].to_string(),
+        fingerprint: words[at + 2].trim_end_matches('.').to_string(),
+    };
+    store.trust_ssh_host_key(&host, &key).unwrap();
+    let trusted = client.call("list_databases", arguments).to_string();
+    assert!(!trusted.contains("SSH host key"), "{trusted}");
+    assert!(trusted.contains("Database read failed"), "{trusted}");
+}
