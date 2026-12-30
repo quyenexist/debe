@@ -245,8 +245,12 @@ impl AppView {
             // not rebuild every tab; `tab_revision` notifies it when its own inputs or the
             // strip's width change, and a tab drop notifies it directly.
             content = content.child(self.tab_bar.clone().cached(cached_style(|d| {
-                d.flex().flex_row().h(px(30.0)).flex_none().w_full()
+                d.flex().flex_row().h(px(35.0)).flex_none().w_full()
             })));
+        }
+        if self.active_grid.is_none() && self.active_query.is_none() && self.active_design.is_none()
+        {
+            content = content.child(self.render_main_toolbar(cx));
         }
         let mut body_frame = div()
             .relative()
@@ -455,15 +459,13 @@ impl TabBar {
             .when(active, |style| {
                 style
                     .bg(active_bg)
-                    .border_t_1()
-                    .border_l_1()
-                    .border_r_1()
-                    .border_color(rgb(theme.border))
+                    .border_t_2()
+                    .border_color(rgb(theme.brand))
             })
             .when(!active, |style| {
                 style
-                    .bg(rgb(theme.button_bg))
-                    .border_1()
+                    .bg(rgb(theme.sidebar_bg))
+                    .border_r_1()
                     .border_color(rgb(theme.border))
             })
             .hover(move |style| style.bg(hover_bg))
@@ -508,7 +510,7 @@ impl TabBar {
             color,
         };
         let active_bg = rgba(tab_background(theme, color, 0x85, theme.editor_bg));
-        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.button_bg));
+        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.sidebar_bg));
         let hover_bg = if active {
             active_bg
         } else {
@@ -532,15 +534,13 @@ impl TabBar {
             .when(active, |style| {
                 style
                     .bg(active_bg)
-                    .border_t_1()
-                    .border_l_1()
-                    .border_r_1()
-                    .border_color(rgb(theme.border))
+                    .border_t_2()
+                    .border_color(rgb(theme.brand))
             })
             .when(!active, |style| {
                 style
                     .bg(inactive_bg)
-                    .border_1()
+                    .border_r_1()
                     .border_color(rgb(theme.border))
             })
             .hover(move |style| style.bg(hover_bg))
@@ -662,7 +662,7 @@ impl TabBar {
             color,
         };
         let active_bg = rgba(tab_background(theme, color, 0x85, theme.editor_bg));
-        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.button_bg));
+        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.sidebar_bg));
         let hover_bg = if active {
             active_bg
         } else {
@@ -686,15 +686,13 @@ impl TabBar {
             .when(active, |style| {
                 style
                     .bg(active_bg)
-                    .border_t_1()
-                    .border_l_1()
-                    .border_r_1()
-                    .border_color(rgb(theme.border))
+                    .border_t_2()
+                    .border_color(rgb(theme.brand))
             })
             .when(!active, |style| {
                 style
                     .bg(inactive_bg)
-                    .border_1()
+                    .border_r_1()
                     .border_color(rgb(theme.border))
             })
             .hover(move |style| style.bg(hover_bg))
@@ -813,7 +811,7 @@ impl TabBar {
             color,
         };
         let active_bg = rgba(tab_background(theme, color, 0x85, theme.editor_bg));
-        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.button_bg));
+        let inactive_bg = rgba(tab_background(theme, color, 0x24, theme.sidebar_bg));
         let hover_bg = if active {
             active_bg
         } else {
@@ -837,15 +835,13 @@ impl TabBar {
             .when(active, |style| {
                 style
                     .bg(active_bg)
-                    .border_t_1()
-                    .border_l_1()
-                    .border_r_1()
-                    .border_color(rgb(theme.border))
+                    .border_t_2()
+                    .border_color(rgb(theme.brand))
             })
             .when(!active, |style| {
                 style
                     .bg(inactive_bg)
-                    .border_1()
+                    .border_r_1()
                     .border_color(rgb(theme.border))
             })
             .hover(move |style| style.bg(hover_bg))
@@ -1321,10 +1317,10 @@ impl Render for TabBar {
             .flex_row()
             .items_end()
             .gap_1()
-            .h(px(30.0))
+            .h(px(35.0))
             .w_full()
             .flex_none()
-            .bg(rgb(theme.toolbar_bg));
+            .bg(rgb(theme.sidebar_bg));
         bar = bar.child(self.object_tab(
             theme,
             active_grid.is_none() && active_query.is_none() && active_design.is_none(),
@@ -1545,7 +1541,7 @@ mod tests {
                     .child(div().min_w(px(0.0)).truncate().child(title))
                     .into_any_element()
             });
-            div().w(px(self.width)).h(px(30.0)).child(
+            div().w(px(self.width)).h(px(35.0)).child(
                 div()
                     .id("test-tab-strip")
                     .flex()

@@ -153,6 +153,7 @@ gpui::actions!(
 gpui::actions!(
     workspace,
     [
+        WorkspaceSearch,
         NewQueryTab,
         CloseActiveTab,
         CloseOtherTabs,
@@ -2017,6 +2018,7 @@ type FilterDateAnchors = Rc<RefCell<BTreeMap<(Vec<usize>, u8), Bounds<Pixels>>>>
 /// App-level overlays that must cover the whole window (delete confirmation, error dialog) stay
 /// on `AppView`; this view asks for them through `WeakEntity<AppView>`.
 struct GridView {
+    where_bar: Option<grid_where::WhereBar>,
     state: GridState,
     /// The table grid's 查找/替换 bar: the query, matching state and the cell ranges the current
     /// page matches. It lives on the view, not `GridState`, because it is presentation state.
@@ -2506,6 +2508,7 @@ enum TableOperation {
 /// floating panels by `AppView` so the rest of the app stays usable while they are open.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DialogKind {
+    WorkspaceSearch,
     DbDialog,
     DatabaseRemark,
     Schema,
@@ -2585,6 +2588,7 @@ enum GridNav {
         descending: bool,
     },
     Filter,
+    Predicate(Vec<FilterNode>),
     Refresh,
     /// The page size to apply once the user confirms discarding pending edits.
     PageSize(u64),
@@ -3154,6 +3158,7 @@ pub struct AppView {
     /// controls — most visibly the search box of a combo box.
     dialog_focus_done: bool,
     /// The kind of dialog last opened through `Root`, if any.
+    workspace_search: Option<workspace_search::Search>,
     opened_dialog: Option<DialogKind>,
     /// Shared text-selection handle for every `[Msg]` log view (backup/restore/extract/dump/run
     /// SQL). One handle per window is enough — only one log is on screen at a time — and reusing it
@@ -3575,6 +3580,7 @@ mod grid_scroll;
 mod grid_toolbar;
 mod grid_value;
 mod grid_view;
+mod grid_where;
 mod groups;
 mod import;
 mod info_pane;
@@ -3616,6 +3622,7 @@ mod view_view;
 mod widgets;
 mod window_geometry;
 mod workspace;
+mod workspace_search;
 
 use info_pane::{InfoPane, SidebarHost};
 
@@ -3889,6 +3896,10 @@ impl AppView {
         .detach();
         // Workspace-wide commands, handled at app level so they work wherever the focus is.
         {
+            let weak = cx.weak_entity();
+            (**cx).on_action(move |_: &WorkspaceSearch, cx: &mut App| {
+                let _ = weak.update(cx, |app, cx| app.show_workspace_search(cx));
+            });
             let weak = cx.weak_entity();
             (**cx).on_action(move |_: &NewQueryTab, cx: &mut App| {
                 let _ = weak.update(cx, |view, cx| view.open_new_query(cx));
@@ -4281,6 +4292,7 @@ impl AppView {
             refresh_tree_failed: false,
             unsaved_confirm: None,
             dialog_focus_done: false,
+            workspace_search: None,
             opened_dialog: None,
             log_handle: gpui_kit::base::TextSelectionHandle::new(String::new(), cx),
             log_menu: None,
@@ -5693,8 +5705,8 @@ impl AppView {
             .flex()
             .items_center()
             .justify_center()
-            .w(px(20.0))
-            .h(px(18.0))
+            .w(px(28.0))
+            .h(px(26.0))
             .flex_none()
             .rounded(px(2.0))
             .cursor_pointer()
@@ -5712,8 +5724,7 @@ impl AppView {
             )
     }
 
-    /// The window's fixed bottom status bar: the active view's status in the middle and the
-    /// side-pane toggles in the bottom-right corner. It meets the window's bottom edge, so it
+    /// The status bar shows the current scope. It meets the window's bottom edge, so it
     /// rounds with the frame's bottom corners.
     fn render_status_bar(&self, radii: Corners<Pixels>, cx: &mut Context<'_, Self>) -> AnyElement {
         let theme = self.theme;
@@ -5771,35 +5782,8 @@ impl AppView {
             .border_t_1()
             .border_color(rgb(theme.border))
             .text_size(px(12.0))
-            // The navigation-pane toggle sits at the far left (it controls the pane that starts
-            // there); the info-pane toggle stays in the far-right group, so the two remain
-            // mirror images on opposite ends of the bar.
-            .child(self.pane_toggle(
-                self.sidebar_open,
-                "icons/panel-left.svg",
-                "pane-toggle-sidebar",
-                cx.listener(|this, _event, _window, cx| {
-                    this.sidebar_open = !this.sidebar_open;
-                    cx.notify();
-                }),
-            ))
             .child(center)
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap_1()
-                    .flex_none()
-                    .child(self.pane_toggle(
-                        self.info_open,
-                        "icons/panel-right.svg",
-                        "pane-toggle-info",
-                        cx.listener(|this, _event, _window, cx| {
-                            this.set_info_open(!this.info_open, cx);
-                        }),
-                    )),
-            );
+            .children(self.workspace_status(cx));
         bar.into_any_element()
     }
 }
@@ -6358,8 +6342,7 @@ impl Render for AppView {
                     }
                 }),
             )
-            .child(self.render_titlebar(cx))
-            .child(self.render_main_toolbar(cx))
+            .child(self.render_titlebar(window, cx))
             .child(body)
             .child(self.render_status_bar(window_radii, cx));
 

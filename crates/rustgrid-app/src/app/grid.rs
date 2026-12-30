@@ -2054,6 +2054,7 @@ impl GridView {
         self.sync_filter_controls(cx);
         self.filter_date_picker = None;
         self.state.filters = self.state.filter_draft.clone();
+        self.sync_where_bar(cx);
         self.state.page_index = 0;
         self.sync_page_input(cx);
         self.load_page(cx);
@@ -2555,7 +2556,7 @@ impl GridView {
 
     /// If there are pending edits, ask the app to confirm before `nav` discards them. Returns
     /// `true` when the action was deferred (and must not run now).
-    fn guard_pending(&mut self, nav: GridNav, cx: &mut Context<'_, Self>) -> bool {
+    pub(super) fn guard_pending(&mut self, nav: GridNav, cx: &mut Context<'_, Self>) -> bool {
         if !self.has_pending_edits() {
             return false;
         }
@@ -2592,6 +2593,11 @@ impl GridView {
                 self.state.page_index = 0;
                 self.sync_page_input(cx);
                 self.load_page(cx);
+            }
+            GridNav::Predicate(nodes) => {
+                self.state.filter_draft = nodes;
+                self.after_filter_change(cx);
+                self.filter_apply_now(cx);
             }
             GridNav::Filter => self.filter_apply_now(cx),
             GridNav::Refresh => self.refresh_now(cx),

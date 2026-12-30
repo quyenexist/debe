@@ -189,6 +189,7 @@ impl GridView {
             counting_filter: None,
             count_epoch: 0,
             load_epoch: 0,
+            where_bar: None,
             filter_value_inputs: BTreeMap::new(),
             filter_field_combos: BTreeMap::new(),
             filter_operator_combos: BTreeMap::new(),
@@ -238,6 +239,9 @@ impl GridView {
             self.auto_save = auto_save;
             if theme != self.theme {
                 self.theme = theme;
+                if let Some(bar) = &self.where_bar {
+                    bar.set_theme(theme, cx);
+                }
                 if let Some(input) = self.cell_editor.as_ref().map(|editor| editor.input.clone()) {
                     input.update(cx, |input, cx| input.set_theme(theme, cx));
                 }
@@ -1236,6 +1240,10 @@ impl Render for GridView {
         }
         if !key_page && self.state.show_toolbar {
             root = root.child(self.render_grid_toolbar(cx));
+            if self.state.sql.is_none() && self.state.key_status.is_none() && !self.state.documents
+            {
+                root = root.child(self.render_where_bar(cx));
+            }
         }
         // The find bar uses the same header-coloured strip and rounded card as the WHERE builder,
         // so it takes its own row instead of covering the table.

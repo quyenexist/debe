@@ -1939,15 +1939,18 @@ impl GridView {
 
     /// The footer's 编辑表单 toggle, right of the page-size gear. It only lights up (and is only
     /// clickable) while a data row is selected, and opens the right-hand pane's row form.
-    fn render_form_toggle(&self, cx: &mut Context<'_, Self>) -> Button {
-        let theme = self.theme;
-        let has_row = !self.document_view_active()
+    pub(super) fn has_form_row(&self) -> bool {
+        !self.document_view_active()
             && self.state.selection.as_ref().is_some_and(|selection| {
                 selection
                     .row_indices()
                     .into_iter()
                     .any(|row| matches!(self.row_at(row), Some(GridRow::Data(_))))
-            });
+            })
+    }
+    fn render_form_toggle(&self, cx: &mut Context<'_, Self>) -> Button {
+        let theme = self.theme;
+        let has_row = self.has_form_row();
         let open = self.app.upgrade().is_some_and(|app| app.read(cx).form_open);
         let button = self.grid_icon_button(
             "grid-form",

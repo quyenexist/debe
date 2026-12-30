@@ -456,6 +456,15 @@ impl Render for SidebarHost {
             .border_r_1()
             .border_color(rgb(theme.border))
             .on_mouse_down(MouseButton::Right, menu)
+            .child(
+                div()
+                    .px_3()
+                    .pt_2()
+                    .text_size(px(11.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(rgb(theme.text_muted))
+                    .child(t!("sidebar.connections").to_uppercase()),
+            )
             // The connection tree's search box sits at the top of the sidebar (Navicat's
             // layout): it filters 连接 → 数据库 → 模式 → 表 (see `sidebar`), and belongs
             // here rather than inside the scroll area so it stays put while the tree

@@ -15,6 +15,7 @@ mod runtime;
 mod session;
 mod single_instance;
 mod sql;
+mod sql_grid;
 mod theme;
 #[cfg(target_os = "windows")]
 mod win_resize;

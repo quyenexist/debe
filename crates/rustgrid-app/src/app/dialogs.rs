@@ -93,6 +93,8 @@ impl AppView {
             Some(DialogKind::Error)
         } else if self.delete_confirm.is_some() {
             Some(DialogKind::Confirm)
+        } else if self.workspace_search.is_some() {
+            Some(DialogKind::WorkspaceSearch)
         } else {
             None
         };
@@ -108,6 +110,7 @@ impl AppView {
         window.close_all_dialogs(cx);
 
         match desired {
+            Some(DialogKind::WorkspaceSearch) => self.open_workspace_search(window, cx),
             Some(DialogKind::DbDialog) => self.open_db_dialog(window, cx),
             Some(DialogKind::DatabaseRemark) => self.open_db_remark_dialog(window, cx),
             Some(DialogKind::Schema) => self.open_schema_dialog(window, cx),

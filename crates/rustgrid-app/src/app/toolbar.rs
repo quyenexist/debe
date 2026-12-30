@@ -26,7 +26,11 @@ impl AppView {
     ///
     /// The old File/View/Tools/Help menu bar used to sit below this; it was removed and its only
     /// working item (Tools → Options) now lives on the settings button.
-    pub(super) fn render_titlebar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    pub(super) fn render_titlebar(
+        &self,
+        window: &Window,
+        cx: &mut Context<'_, Self>,
+    ) -> impl IntoElement {
         let theme = self.theme;
         let anchor = self.theme_menu_anchor.clone();
         let actions = div()
@@ -51,8 +55,62 @@ impl AppView {
             ));
         let weak = cx.weak_entity();
 
+        let width = f32::from(window.viewport_size().width);
+        let compact = width < 960.;
+        let search = div()
+            .id("workspace-search")
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .h(px(25.))
+            .w(px(if width < 700. {
+                34.
+            } else {
+                (width * 0.31).min(420.)
+            }))
+            .bg(rgb(theme.input_bg))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(rgb(theme.border))
+            .text_color(rgb(theme.text_muted))
+            .text_size(px(12.))
+            .cursor_pointer()
+            .hover(move |style| style.border_color(rgb(theme.brand)))
+            .child(tree_icon("icons/search.svg", theme.text_muted))
+            .when(width >= 700., |row| {
+                row.child(
+                    div()
+                        .flex_1()
+                        .min_w(px(0.))
+                        .truncate()
+                        .child(t!("workspace.search").to_string()),
+                )
+                .children(
+                    self.command_shortcut_label("general.workspace_search", cx.platform_info().os),
+                )
+            })
+            .tooltip(ui::action_tooltip(
+                t!("workspace.search").to_string(),
+                Some(Box::new(WorkspaceSearch)),
+                Some(WORKSPACE_CONTEXT),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| this.show_workspace_search(cx)));
         ui::title_bar(theme)
             .child(ui::bar_title(t!("app.title").to_string(), theme))
+            .child(ui::action_cluster(self.pane_toggle(
+                self.sidebar_open,
+                "icons/panel-left.svg",
+                "pane-toggle-sidebar",
+                cx.listener(|this, _, _, cx| {
+                    this.sidebar_open = !this.sidebar_open;
+                    cx.notify();
+                }),
+            )))
+            .child(div().flex_1())
+            .child(ui::action_cluster(search))
+            .child(div().flex_1())
+            .child(ui::action_cluster(self.workspace_actions(compact, cx)))
             .child(ui::action_cluster(actions))
             .on_close_window(move |_event, window, cx| {
                 if let Some(app) = weak.upgrade() {
@@ -186,19 +244,13 @@ impl AppView {
             )
     }
 
-    pub(super) fn render_main_toolbar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+    fn workspace_actions(&self, compact: bool, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let theme = self.theme;
         let anchor = self.connect_menu_anchor.clone();
-        let mut bar = div()
+        div()
             .flex()
-            .flex_row()
             .items_center()
             .gap_1()
-            .px_2()
-            .py_1()
-            .bg(rgb(theme.toolbar_bg))
-            .border_b_1()
-            .border_color(rgb(theme.border))
             // The first child is the New Connection button; remember where it sits so its engine
             // dropdown can be anchored under it.
             .on_children_prepainted(move |bounds, _window, _cx| {
@@ -206,30 +258,41 @@ impl AppView {
                     *anchor.borrow_mut() = Point::new(bounds.left(), bounds.bottom());
                 }
             })
-            .child(self.main_button(
-                "main-connect",
-                "icons/new_connection.svg",
-                t!("main.new_connection").to_string(),
-                MainButtonState {
-                    active: self.connect_menu_open,
-                    enabled: true,
-                    caret: true,
-                },
-                cx.listener(|this, _event, _window, cx| {
-                    this.connect_menu_open = !this.connect_menu_open;
-                    this.theme_menu_open = false;
-                    this.import_submenu = false;
-                    // A toolbar-initiated New Connection is never filed under a group.
-                    this.connect_menu_group = None;
-                    this.pending_group = None;
-                    cx.notify();
-                }),
-            ))
+            .child(
+                self.main_button(
+                    "main-connect",
+                    "icons/new_connection.svg",
+                    if compact {
+                        String::new()
+                    } else {
+                        t!("main.new_connection").to_string()
+                    },
+                    MainButtonState {
+                        active: self.connect_menu_open,
+                        enabled: true,
+                        caret: true,
+                    },
+                    cx.listener(|this, _event, _window, cx| {
+                        this.connect_menu_open = !this.connect_menu_open;
+                        this.theme_menu_open = false;
+                        this.import_submenu = false;
+                        // A toolbar-initiated New Connection is never filed under a group.
+                        this.connect_menu_group = None;
+                        this.pending_group = None;
+                        cx.notify();
+                    }),
+                )
+                .tooltip(ui::text_tooltip(t!("main.new_connection").to_string())),
+            )
             .child(
                 self.main_button(
                     "main-query",
                     "icons/new_query.svg",
-                    t!("main.new_query").to_string(),
+                    if compact {
+                        String::new()
+                    } else {
+                        t!("main.new_query").to_string()
+                    },
                     MainButtonState {
                         active: false,
                         enabled: true,
@@ -243,8 +306,17 @@ impl AppView {
                     Some(WORKSPACE_CONTEXT),
                 )),
             )
-            .child(main_separator(theme));
+            .child(main_separator(theme))
+            .child(self.pane_toggle(
+                self.info_open || self.form_open,
+                "icons/panel-right.svg",
+                "pane-toggle-info",
+                cx.listener(|this, _, _, cx| this.toggle_inspector(cx)),
+            ))
+    }
 
+    pub(super) fn workspace_sections(&self, cx: &App) -> Vec<(MainTab, &'static str, String)> {
+        let mut sections = Vec::new();
         // A document store (MongoDB) has collections and a query console, not views/routines/
         // accounts/backups; it uses the same 表 / 查询 ribbon as a key-value engine.
         let documents = self
@@ -268,9 +340,26 @@ impl AppView {
             } else {
                 t!(label_key).to_string()
             };
+            sections.push((tab, icon, label));
+        }
+        sections
+    }
+
+    pub(super) fn render_main_toolbar(&self, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        let mut bar = div()
+            .flex()
+            .items_center()
+            .flex_wrap()
+            .flex_none()
+            .gap_1()
+            .px_2()
+            .py_1()
+            .bg(rgb(self.theme.toolbar_bg))
+            .border_b_1()
+            .border_color(rgb(self.theme.border));
+        for (tab, icon, label) in self.workspace_sections(cx) {
             bar = bar.child(self.render_main_tab(tab, icon, label, cx));
         }
-
         bar
     }
 
@@ -455,28 +544,29 @@ impl AppView {
             enabled,
             caret,
         } = state;
-        let text_color = if active {
+        let id = id.into();
+        let primary = id.as_ref() == "main-query";
+        let text_color = if primary {
+            theme.on_primary
+        } else if active {
             theme.brand
-        } else if enabled {
-            theme.text
         } else {
-            theme.text_muted
+            theme.text
         };
-
         div()
-            .id(id.into())
+            .id(id)
             .flex()
-            .flex_col()
             .items_center()
             .justify_center()
             .gap_1()
-            // A minimum width keeps the short (mostly 2-character) labels on a common grid, but the
-            // button grows past it for longer localized labels (e.g. "New Connection") so the text
-            // never wraps onto a second line.
-            .min_w(px(62.0))
             .px_2()
             .flex_none()
-            .h(px(52.0))
+            .h(px(26.0))
+            .when(primary, move |style| {
+                style
+                    .bg(rgb(theme.primary))
+                    .hover(move |s| s.bg(rgb(theme.primary_hover)))
+            })
             .rounded(px(ui::PANEL_RADIUS))
             .when(enabled, |style| style.cursor_pointer())
             .text_color(rgb(text_color))
@@ -485,7 +575,7 @@ impl AppView {
                     .bg(rgb(theme.brand_muted))
                     .font_weight(FontWeight::SEMIBOLD)
             })
-            .when(!active && enabled, move |style| {
+            .when(!primary && !active && enabled, move |style| {
                 style.hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
             })
             .when(enabled, |this| this.on_click(on_click))
@@ -498,8 +588,8 @@ impl AppView {
                     .child(
                         svg()
                             .path(icon)
-                            .w(px(24.0))
-                            .h(px(24.0))
+                            .w(px(15.0))
+                            .h(px(15.0))
                             .flex_none()
                             .text_color(rgb(text_color)),
                     )

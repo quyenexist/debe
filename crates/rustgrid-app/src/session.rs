@@ -1510,7 +1510,42 @@ fn filter_display_clause(
     }
 }
 
-fn filter_display_fragment(
+/// A manually edited predicate opens as a draft only. Never execute this as a page request.
+pub(crate) fn table_query_draft(state: &GridState, predicate: &str) -> String {
+    let relation = display_table_reference(state.dialect, &state.database, &state.table);
+    let mut sql = format!("SELECT * FROM {relation}");
+    let predicate = predicate.trim();
+    if !predicate.is_empty() {
+        if predicate
+            .get(..5)
+            .is_some_and(|p| p.eq_ignore_ascii_case("where"))
+            && predicate[5..].starts_with(char::is_whitespace)
+        {
+            sql.push(' ');
+        } else {
+            sql.push_str(" WHERE ");
+        }
+        sql.push_str(predicate);
+    }
+    let order = state
+        .sort_columns()
+        .iter()
+        .map(|s| {
+            format!(
+                "{} {}",
+                state.dialect.quote_identifier(&s.column),
+                if s.descending { "DESC" } else { "ASC" }
+            )
+        })
+        .collect::<Vec<_>>();
+    if !order.is_empty() {
+        sql.push_str("\nORDER BY ");
+        sql.push_str(&order.join(", "));
+    }
+    sql
+}
+
+pub(crate) fn filter_display_fragment(
     filter: &[FilterNode],
     dialect: DriverDialect,
     columns: &[ColumnInfo],

@@ -36,7 +36,7 @@ use super::{
     SelectAllTransfers, SwapLineUp, TRANSFER_LIST_CONTEXT, TREE_CONTEXT, ToggleComment,
     TreeCollapse, TreeCopy, TreeDelete, TreeDesign, TreeDown, TreeEnd, TreeExpand, TreeFocusSearch,
     TreeHome, TreeOpen, TreePageDown, TreePageUp, TreePaste, TreeRename, TreeSelectAll, TreeUp,
-    USER_LIST_CONTEXT, UndoDesign, UserFocusSearch, WORKSPACE_CONTEXT,
+    USER_LIST_CONTEXT, UndoDesign, UserFocusSearch, WORKSPACE_CONTEXT, WorkspaceSearch,
 };
 
 /// Where a command lives, for grouping the 快捷键 page.
@@ -327,6 +327,14 @@ pub(super) const COMMANDS: &[Command] = &[
         "keymap.objects.focus_search",
         &["secondary-f"],
         ObjectFocusSearch
+    ),
+    nav_command!(
+        CommandGroup::General,
+        WORKSPACE_CONTEXT,
+        "general.workspace_search",
+        "workspace.search",
+        &["secondary-shift-p"],
+        WorkspaceSearch
     ),
     Command {
         id: "general.new_query",
