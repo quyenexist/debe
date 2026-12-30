@@ -1,10 +1,10 @@
 English | [简体中文](README_zh.md)
 
-# RustGrid
+# DeBe
 
 > A Navicat-style SQL, Redis and MongoDB GUI built in Rust — native, lightweight, zero learning curve.
 
-RustGrid is a cross-platform (Windows / macOS / Linux) database management tool for SQL, Redis and
+DeBe is a cross-platform (Windows / macOS / Linux) database management tool for SQL, Redis and
 MongoDB, built with **Rust + GPUI**. Its layout and interactions follow Navicat, so switching costs
 nothing: the connection tree, object lists, toolbars and dialogs all behave the way you already
 expect.
@@ -73,7 +73,7 @@ Click a screenshot to view it full size.
 
 - **Connections** — create / edit / delete, connect with a password prompt, nested groups with
   drag-and-drop, per-connection environment colours (red / yellow / green), TLS and SSH / SOCKS5 /
-  HTTP tunnels, plus Import Connections (RustGrid, Navicat, DBX) and Export Connections. Passwords
+  HTTP tunnels, plus Import Connections (DeBe, Navicat, DBX) and Export Connections. Passwords
   are encrypted on disk (XChaCha20-Poly1305) and never stored in a profile.
 - **Databases & schemas** — enumerate databases and create, edit or delete them where the engine
   allows; SQL Server, PostgreSQL and Oracle show their schemas as a tree level.
@@ -93,7 +93,7 @@ Click a screenshot to view it full size.
 - **Sync** — compare a source and a target database, across engines too, and apply structure, data,
   both or a full table copy, with per-table status, row-level diffs, a SQL preview, a run log and
   saved configurations.
-- **Backup & restore** — RustGrid's own `.rgbak` container (zstd-compressed), with object
+- **Backup & restore** — DeBe's own `.rgbak` container (zstd-compressed), with object
   selection, saved configurations, restore and Extract SQL.
 - **Import & export wizards** — Excel workbooks, CSV and TXT import with column mapping and
   automatic table creation; `.xlsx` / `.csv` / `.sql` / `.txt` export for a whole table or just the
@@ -120,7 +120,7 @@ Download the portable archive for your platform from
 [GitHub Releases](https://github.com/yisier/rustgrid/releases) or the
 [website](https://rustgrid.dev/guide/install.html).
 
-On Windows, [Scoop](https://scoop.sh/) installs RustGrid and keeps it updated:
+On Windows, [Scoop](https://scoop.sh/) installs DeBe and keeps it updated:
 
 ```powershell
 scoop bucket add rustgrid https://github.com/yisier/scoop-rustgrid

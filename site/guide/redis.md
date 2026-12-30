@@ -19,7 +19,7 @@ String and ReJSON keys get the RAW / JSON switch and a large editor:
 ![A string key in RAW mode](./assets/en/redis-string.png)
 
 - **JSON** pretty-prints and syntax-colours a string that parses as JSON; invalid JSON falls back to RAW with a warning. Java long literals such as `103L` are accepted.
-- A string edit writes `SET ... KEEPTTL` where the server supports it (Redis 6+); on older servers RustGrid saves and restores the TTL around the write.
+- A string edit writes `SET ... KEEPTTL` where the server supports it (Redis 6+); on older servers DeBe saves and restores the TTL around the write.
 - Hash, list, set, sorted set and stream keys use a Field/Value, Index/Value, Member, Member/Score or ID/Field/Value table with **Add Field**, **Delete Selected**, **Save Changes** and **Refresh**. Each edit goes back through the key's own command (`HSET`, `LSET`, `SADD`, `ZADD`, `HDEL`, `SREM`, `ZREM`, `UNLINK`).
 
 ![A hash key page](./assets/en/redis-hash.png)
@@ -32,5 +32,5 @@ String and ReJSON keys get the RAW / JSON switch and a large editor:
 The query editor runs one Redis command per line and shows one result grid per command. The connection tracks `SELECT` and `USE`-like state client-side, and commands that would break a shared multiplexed connection (`SELECT`/`AUTH`, `MULTI`, blocking commands, `SHUTDOWN`) are refused. The editor completes Redis commands and key names.
 
 ::: tip Versions
-RustGrid speaks RESP2, so it works from Redis 2.8 through 7.x. `MEMORY USAGE`, `UNLINK` and `PTTL` need 4.0, streams 5.0 and ACL 6.0. On older servers the unsupported actions are hidden rather than failing at the end.
+DeBe speaks RESP2, so it works from Redis 2.8 through 7.x. `MEMORY USAGE`, `UNLINK` and `PTTL` need 4.0, streams 5.0 and ACL 6.0. On older servers the unsupported actions are hidden rather than failing at the end.
 :::

@@ -137,7 +137,7 @@ impl AppView {
         {
             let _ = request
                 .reply
-                .send(Err("Close the current RustGrid dialog first".into()));
+                .send(Err("Close the current DeBe dialog first".into()));
             return;
         }
         let Some(index) = self
@@ -154,7 +154,7 @@ impl AppView {
                 _ => {
                     let _ = request
                         .reply
-                        .send(Err("Select matching data in RustGrid (up to 64 KiB)".into()));
+                        .send(Err("Select matching data in DeBe (up to 64 KiB)".into()));
                     return;
                 }
             }

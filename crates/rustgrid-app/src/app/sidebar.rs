@@ -4212,7 +4212,7 @@ pub(super) fn tree_drop_indicator_element(hint: groups::TreeDropHint, theme: The
             .rounded_sm()
             .border_1()
             .border_color(rgb(theme.brand))
-            .bg(rgba(0x3b82f622))
+            .bg(rgba((theme.brand << 8) | 0x22))
             .into_any_element(),
     };
     deferred(element).with_priority(60).into_any_element()

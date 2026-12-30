@@ -25,11 +25,11 @@ const sidebarFor = (locale: Locale) => {
 export default defineUserConfig({
   base: '/',
   lang: 'en-US',
-  title: 'RustGrid',
+  title: 'DeBe',
   description: 'A lightweight, native, Navicat-style database GUI written in Rust.',
   head: [
     ['link', { rel: 'icon', href: '/images/logo.png' }],
-    ['meta', { name: 'theme-color', content: '#e65012' }],
+    ['meta', { name: 'theme-color', content: '#000000' }],
     [
       'script',
       {},
@@ -90,12 +90,12 @@ export default defineUserConfig({
   locales: {
     '/': {
       lang: 'en-US',
-      title: 'RustGrid',
+      title: 'DeBe',
       description: 'A lightweight, native, Navicat-style database GUI written in Rust.',
     },
     '/zh/': {
       lang: 'zh-CN',
-      title: 'RustGrid',
+      title: 'DeBe',
       description: '用 Rust 编写的轻量原生数据库管理工具，操作习惯对齐 Navicat。',
     },
   },

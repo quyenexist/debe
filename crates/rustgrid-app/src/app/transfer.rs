@@ -48,7 +48,7 @@ impl ConnectionImportKind {
     /// The picker's filter name and the extensions it shows.
     fn filter(self) -> (&'static str, &'static [&'static str]) {
         match self {
-            ConnectionImportKind::RustGrid => ("RustGrid", &["rgc"]),
+            ConnectionImportKind::RustGrid => ("DeBe", &["rgc"]),
             ConnectionImportKind::Navicat => ("Navicat", &["ncx"]),
             ConnectionImportKind::Dbx => ("DBX", &["json", "dbx"]),
             ConnectionImportKind::DataGrip => ("DataGrip/IntelliJ IDEA", &["xml"]),
@@ -461,7 +461,7 @@ impl AppView {
         cx.spawn_in(window, async move |this, cx| {
             let mut dialog = rfd::AsyncFileDialog::new()
                 .set_title(title)
-                .add_filter("RustGrid", &["rgc"]);
+                .add_filter("DeBe", &["rgc"]);
             if !directory.is_empty() {
                 dialog = dialog.set_directory(&directory);
             }

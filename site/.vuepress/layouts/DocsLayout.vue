@@ -414,7 +414,7 @@ watch(tocItems, () => {
   position: relative;
   display: block;
   padding: 7px 10px 7px 12px;
-  border-radius: 7px;
+  border-radius: 8px;
   color: var(--rg-muted);
   font-size: 13px;
   font-weight: 460;
@@ -432,21 +432,9 @@ watch(tocItems, () => {
 }
 
 .rg-side-link.is-active {
-  background: var(--rg-accent-soft);
-  color: var(--rg-accent-text);
-  font-weight: 620;
-}
-
-.rg-side-link.is-active::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 3px;
-  width: 3px;
-  height: 14px;
-  margin-top: -7px;
-  border-radius: 999px;
   background: var(--rg-accent);
+  color: var(--rg-on-accent);
+  font-weight: 600;
 }
 
 .rg-side-card {

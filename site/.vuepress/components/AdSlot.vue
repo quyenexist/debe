@@ -306,7 +306,7 @@ const external = computed(() => /^https:\/\//i.test(campaign.value?.url ?? ''))
 
 .rg-ad-link:hover .rg-ad-cta {
   background: var(--rg-accent);
-  color: #fff;
+  color: var(--rg-on-accent);
 }
 
 /* Home: a wider, calmer strip between the guide cards and the closing CTA. */

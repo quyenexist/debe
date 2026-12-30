@@ -21,7 +21,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use gpui::{
-    AnyElement, App, Bounds, ClickEvent, CursorStyle, Div, FontWeight, IntoElement, MouseButton,
+    AnyElement, App, Bounds, ClickEvent, CursorStyle, Div, IntoElement, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, ScrollEvent, ScrollHandle,
     SharedString, Stateful, Window, canvas, div, prelude::*, px, rgb, rgba, svg,
 };
@@ -185,14 +185,18 @@ pub(crate) fn view_mode_toggle(
         .gap_0p5()
         .p_0p5()
         .flex_none()
-        .rounded(px(7.0))
+        .rounded(px(super::CONTROL_RADIUS))
         .bg(rgb(theme.button_bg))
         .border_1()
         .border_color(rgb(theme.border));
     for mode in ViewMode::ALL {
         let active = mode == current;
         let callback = on_select.clone();
-        let icon_color = if active { theme.text } else { theme.text_muted };
+        let icon_color = if active {
+            theme.on_primary
+        } else {
+            theme.text_muted
+        };
         let label = t!(mode.label_key()).to_string();
         group = group.child(
             div()
@@ -205,17 +209,10 @@ pub(crate) fn view_mode_toggle(
                 .w(px(26.0))
                 .h(px(22.0))
                 .flex_none()
-                .rounded(px(5.0))
+                .rounded(px(4.0))
                 .cursor_pointer()
                 .text_size(px(12.0))
-                .when(active, move |style| {
-                    style
-                        .bg(rgb(theme.dialog_bg))
-                        .text_color(rgb(theme.text))
-                        .font_weight(FontWeight::MEDIUM)
-                        .border_1()
-                        .border_color(rgb(theme.border))
-                })
+                .when(active, move |style| style.bg(rgb(theme.primary)))
                 .when(!active, move |style| {
                     style
                         .text_color(rgb(theme.text_muted))
@@ -1016,7 +1013,9 @@ pub(crate) fn detail_row(
         .border_color(rgb(theme.grid_line))
         .cursor_pointer()
         .when(selected, move |style| style.bg(rgb(theme.brand_muted)))
-        .hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
+        .when(!selected, move |row| {
+            row.hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
+        })
 }
 
 /// The maximum number of characters a 详细列表 cell displays before it is shortened with an
@@ -1119,7 +1118,9 @@ pub(crate) fn grid_item_sized(
         .rounded_sm()
         .cursor_pointer()
         .when(selected, move |style| style.bg(rgb(theme.brand_muted)))
-        .hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
+        .when(!selected, move |row| {
+            row.hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
+        })
 }
 
 /// Whether `character` occupies a full-width (East Asian) cell. Latin, Cyrillic, Greek and the

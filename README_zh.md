@@ -1,10 +1,10 @@
 [English](README.md) | 简体中文
 
-# RustGrid
+# DeBe
 
 > 用 Rust 打造的 Navicat 风格 SQL、Redis 与 MongoDB 管理工具 —— 原生、轻量、零学习成本。
 
-RustGrid 是一款使用 **Rust + GPUI** 构建的跨平台（Windows / macOS / Linux）SQL、Redis 与
+DeBe 是一款使用 **Rust + GPUI** 构建的跨平台（Windows / macOS / Linux）SQL、Redis 与
 MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat，连接树、对象列表、工具栏和弹窗都与你
 熟悉的操作一致，迁移毫无成本。
 
@@ -71,8 +71,8 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
 ## 功能
 
 - **连接管理** —— 新建 / 编辑 / 删除、连接与密码提示、可拖拽的嵌套分组、按连接设置环境颜色
-  （红 / 黄 / 绿）、TLS 与 SSH / SOCKS5 / HTTP 隧道，以及 RustGrid / Navicat / DBX 连接的
-  导入和 RustGrid 连接导出。密码在磁盘上加密存储（XChaCha20-Poly1305），配置文件中不保存明文。
+  （红 / 黄 / 绿）、TLS 与 SSH / SOCKS5 / HTTP 隧道，以及 DeBe / Navicat / DBX 连接的
+  导入和 DeBe 连接导出。密码在磁盘上加密存储（XChaCha20-Poly1305），配置文件中不保存明文。
 - **数据库与模式** —— 枚举数据库，并在引擎支持时新建 / 编辑 / 删除；SQL Server、PostgreSQL
   和 Oracle 在连接树中以模式分层展示。
 - **表与视图** —— 可搜索的对象列表，列可排序、可拖拽调整宽度；分页数据网格支持就地编辑、
@@ -88,7 +88,7 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
   以及保存前可查看的 SQL 预览。
 - **同步** —— 比较源数据库与目标数据库（支持跨引擎），应用结构、数据、两者或整表复制；提供
   逐表状态、行级差异、SQL 预览、运行日志和可保存的同步配置。
-- **备份与还原** —— RustGrid 自有的 `.rgbak` 容器（zstd 压缩），支持对象选择、保存备份配置、
+- **备份与还原** —— DeBe 自有的 `.rgbak` 容器（zstd 压缩），支持对象选择、保存备份配置、
   还原和提取 SQL。
 - **导入导出向导** —— Excel 工作簿、CSV 和 TXT 导入，支持字段映射和自动建表；整表或当前屏幕上
   的行可导出为 `.xlsx` / `.csv` / `.sql` / `.txt`。

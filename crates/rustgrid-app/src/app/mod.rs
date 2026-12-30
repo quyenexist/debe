@@ -5988,21 +5988,26 @@ fn install_editor_highlight_theme(theme: Theme, cx: &mut App) {
     gpui_kit::component::Theme::global_mut(cx).highlight_theme = Arc::new(highlight);
 }
 
-/// Dim gpui-kit's own text tokens to the app's foreground in dark mode.
-///
-/// The kit's default dark theme paints its text tokens at neutral-50 (`#fafafa`), and the
-/// controls the app wraps — inputs, combo boxes, buttons, popup menus, dialogs — take their text
-/// from those tokens. Leaving them alone would keep the brightest text in the window inside a
-/// form field while everything around it is dimmed. `Theme::update` is the kit's write path that
-/// keeps `colors` and the renderable `tokens` (plus the Base projection) in step.
-fn sync_kit_text_color(theme: Theme, cx: &mut App) {
+/// Apply the same surface and interaction colors to kit controls and custom views.
+fn sync_kit_theme(theme: Theme, cx: &mut App) {
     use gpui::Hsla;
 
-    if !theme.is_dark() {
-        return;
-    }
     let text = Hsla::from(rgb(theme.text));
     gpui_kit::component::Theme::update(cx, |kit| {
+        kit.radius = px(ui::CONTROL_RADIUS);
+        kit.radius_lg = px(ui::PANEL_RADIUS);
+        kit.colors.primary = rgb(theme.primary).into();
+        kit.colors.primary_foreground = rgb(theme.on_primary).into();
+        kit.colors.primary_hover = rgb(theme.primary_hover).into();
+        kit.colors.primary_active = rgb(theme.primary_pressed).into();
+        kit.colors.ring = rgb(theme.brand).into();
+        kit.colors.background = rgb(theme.window_bg).into();
+        kit.colors.border = rgb(theme.border).into();
+        kit.colors.popover = rgb(theme.dialog_bg).into();
+        kit.colors.muted_foreground = rgb(theme.text_muted).into();
+        kit.colors.accent = rgb(theme.tree_hover_bg).into();
+        kit.colors.list_active = rgb(theme.tree_selected_bg).into();
+        kit.colors.tab_active = rgb(theme.brand_muted).into();
         kit.colors.foreground = text;
         kit.colors.popover_foreground = text;
         kit.colors.button_foreground = text;
@@ -6054,9 +6059,7 @@ impl Render for AppView {
             // The editor's syntax colors and line-number gutter are owned by gpui-kit's highlight
             // theme, so install the app's palette over the kit default (see the helper).
             install_editor_highlight_theme(self.theme, cx);
-            // The kit's own components (inputs, combo boxes, buttons, popup menus, dialogs) paint
-            // their text from its theme, so a dark palette needs the same dimming the app uses.
-            sync_kit_text_color(self.theme, cx);
+            sync_kit_theme(self.theme, cx);
             self.synced_input_theme = Some(self.theme);
         }
         self.sync_cached_children(window, cx);

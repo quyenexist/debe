@@ -18,6 +18,13 @@ use gpui_kit::component::{Disableable, Sizable, Size};
 
 use crate::theme::Theme;
 
+// MoMo Component Kits spacing and radius scale. Keep dense desktop controls
+// at their kit heights, with the 28px small action reserved for form footers.
+pub(super) const CONTROL_RADIUS: f32 = 8.0;
+pub(super) const PANEL_RADIUS: f32 = 12.0;
+pub(super) const FORM_ACTION_HEIGHT: f32 = 28.0;
+pub(super) const LABEL_SIZE: f32 = 12.0;
+
 mod calendar;
 mod combo;
 mod find_bar;
@@ -102,6 +109,8 @@ fn sized_button(
     button
         .compact()
         .with_size(size)
+        .rounded(px(CONTROL_RADIUS))
+        .font_weight(FontWeight::SEMIBOLD)
         .label(label)
         .on_click(on_click)
 }
@@ -205,7 +214,7 @@ pub(super) fn toolbar_item(
         )
         .child(
             div()
-                .text_size(px(12.0))
+                .text_size(px(LABEL_SIZE))
                 .text_color(rgb(color))
                 .child(label),
         )
@@ -247,7 +256,7 @@ pub(super) fn toolbar_item_action(
         )
         .child(
             div()
-                .text_size(px(12.0))
+                .text_size(px(LABEL_SIZE))
                 .text_color(rgb(color))
                 .child(label),
         )
@@ -537,6 +546,7 @@ pub(super) fn popup_panel(theme: Theme) -> Div {
         .bg(rgb(theme.dialog_bg))
         .border_1()
         .border_color(rgb(theme.border))
+        .rounded(px(PANEL_RADIUS))
         .shadow(dialog_shadow())
 }
 
@@ -566,7 +576,7 @@ pub(super) fn busy_overlay(
                 .gap_2()
                 .px_5()
                 .py_4()
-                .rounded(px(10.0))
+                .rounded(px(PANEL_RADIUS))
                 .bg(rgb(theme.dialog_bg))
                 .border_1()
                 .border_color(rgb(theme.border))
@@ -577,7 +587,7 @@ pub(super) fn busy_overlay(
                 )
                 .child(
                     div()
-                        .text_size(px(12.0))
+                        .text_size(px(LABEL_SIZE))
                         .text_color(rgb(theme.text_muted))
                         .child(message.into()),
                 ),

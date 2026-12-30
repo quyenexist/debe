@@ -109,9 +109,9 @@ function onNavClick(event: MouseEvent, href: string): void {
 <template>
   <header class="rg-header">
     <div class="rg-header__inner">
-      <a class="rg-brand" :href="homeHref" :aria-label="zh ? 'RustGrid 首页' : 'RustGrid home'" @click="close">
+      <a class="rg-brand" :href="homeHref" :aria-label="zh ? 'DeBe 首页' : 'DeBe home'" @click="close">
         <img class="rg-brand__logo" :src="withBase('/images/logo.png')" alt="" width="32" height="32" />
-        <span class="rg-brand__name">RustGrid</span>
+        <span class="rg-brand__name">DeBe</span>
         <span class="rg-brand__version">v{{ RELEASE_VERSION }}</span>
       </a>
 
@@ -252,7 +252,7 @@ function onNavClick(event: MouseEvent, href: string): void {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  box-shadow: 0 2px 6px rgb(230 80 18 / 22%);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 12%);
 }
 
 .rg-brand__name {

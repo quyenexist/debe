@@ -19,7 +19,7 @@ Redis 连接也使用同一套对象列表，只是编号数据库里存放的�
 ![字符串键的 RAW 模式](./assets/zh/redis-string.png)
 
 - **JSON** 会对能解析为 JSON 的字符串做格式化和语法着色；无法解析时退回 RAW 并给出提示。`103L` 这类 Java long 字面量也可以识别。
-- 字符串保存时，服务器支持的话使用 `SET ... KEEPTTL`（Redis 6+）；旧服务器上 RustGrid 会在写入前后保存并恢复 TTL。
+- 字符串保存时，服务器支持的话使用 `SET ... KEEPTTL`（Redis 6+）；旧服务器上 DeBe 会在写入前后保存并恢复 TTL。
 - hash、list、set、zset 和 stream 键使用 Field/Value、Index/Value、Member、Member/Score 或 ID/Field/Value 表格，并提供 **添加字段**、**删除选中**、**保存修改** 和 **刷新**。每次编辑都走键自己的命令（`HSET`、`LSET`、`SADD`、`ZADD`、`HDEL`、`SREM`、`ZREM`、`UNLINK`）。
 - stream 和 ReJSON 键是只读的：Redis 5 的 stream 可以浏览但不能改写，ReJSON 模块的值按 JSON 显示。
 
@@ -30,5 +30,5 @@ Redis 连接也使用同一套对象列表，只是编号数据库里存放的�
 查询编辑器每行执行一条 Redis 命令，每条命令一个结果网格。连接会在客户端跟踪 `SELECT` 这类状态；会破坏共享多路连接的命令（`SELECT`/`AUTH`、`MULTI`、阻塞命令、`SHUTDOWN`）会被拒绝执行。编辑器会补全 Redis 命令和键名。
 
 ::: tip 版本
-RustGrid 使用 RESP2，因此从 Redis 2.8 到 7.x 都可用。`MEMORY USAGE`、`UNLINK` 和 `PTTL` 需要 4.0，stream 需要 5.0，ACL 需要 6.0；旧服务器上不支持的操作会隐藏，而不是到最后才报错。
+DeBe 使用 RESP2，因此从 Redis 2.8 到 7.x 都可用。`MEMORY USAGE`、`UNLINK` 和 `PTTL` 需要 4.0，stream 需要 5.0，ACL 需要 6.0；旧服务器上不支持的操作会隐藏，而不是到最后才报错。
 :::

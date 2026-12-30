@@ -53,7 +53,7 @@ const docLinks = computed(() => [
         <div class="rg-footer__brand">
           <a class="rg-footer__brand-row" :href="withBase(zh ? '/zh/' : '/')">
             <img :src="withBase('/images/logo.png')" alt="" width="34" height="34" />
-            <span>RustGrid</span>
+            <span>DeBe</span>
           </a>
           <p>
             {{

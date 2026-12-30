@@ -22,9 +22,9 @@
 	<string>6.0</string>
 	<!-- What the menu bar shows; without a bundle it falls back to the executable's file name. -->
 	<key>CFBundleName</key>
-	<string>RustGrid</string>
+	<string>DeBe</string>
 	<key>CFBundleDisplayName</key>
-	<string>RustGrid</string>
+	<string>DeBe</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

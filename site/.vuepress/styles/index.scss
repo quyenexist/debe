@@ -12,35 +12,36 @@
     'JetBrains Mono', 'Cascadia Code', 'SFMono-Regular', 'SF Mono', Consolas, 'Liberation Mono',
     monospace;
 
-  --rg-bg: #fbfaf8;
-  --rg-bg-alt: #f4f1ec;
+  --rg-bg: #f9f9f9;
+  --rg-bg-alt: #f0f0f0;
   --rg-surface: #ffffff;
-  --rg-surface-2: #f8f6f2;
-  --rg-ink: #171512;
-  --rg-text: #34302b;
-  --rg-muted: #6d6760;
-  --rg-faint: #99928a;
-  --rg-line: #e8e3db;
-  --rg-line-soft: #f0ece5;
-  --rg-line-strong: #d2cbc1;
+  --rg-surface-2: #f9f9f9;
+  --rg-ink: #000000;
+  --rg-text: #303233;
+  --rg-muted: #646464;
+  --rg-faint: #727272;
+  --rg-line: #e8e8e8;
+  --rg-line-soft: #f0f0f0;
+  --rg-line-strong: #cccccc;
   --rg-hover: rgb(23 21 18 / 4.5%);
   --rg-hover-strong: rgb(23 21 18 / 7.5%);
   --rg-grid-line: rgb(23 21 18 / 5%);
-  --rg-header-bg: rgb(251 250 248 / 86%);
-  --rg-track: #efebe5;
+  --rg-header-bg: rgb(249 249 249 / 86%);
+  --rg-track: #e8e8e8;
 
-  --rg-accent: #e65012;
-  --rg-accent-hover: #cb430b;
-  --rg-accent-text: #c2410c;
-  --rg-accent-soft: #fff0e6;
-  --rg-accent-line: rgb(230 80 18 / 30%);
+  --rg-accent: #000000;
+  --rg-on-accent: #fff;
+  --rg-accent-hover: #303233;
+  --rg-accent-text: #000000;
+  --rg-accent-soft: #e8e8e8;
+  --rg-accent-line: rgb(0 0 0 / 30%);
   --rg-accent-warm: #d97706;
-  --rg-hero-glow: rgb(230 80 18 / 15%);
+  --rg-hero-glow: rgb(0 0 0 / 15%);
   --rg-blue: #2f6bff;
   --rg-danger-text: #b91c1c;
 
-  --rg-code-bg: #f4f1ec;
-  --rg-code-text: #b23a0a;
+  --rg-code-bg: #f0f0f0;
+  --rg-code-text: #242424;
 
   --rg-shadow-xs: 0 1px 2px rgb(23 18 12 / 5%);
   --rg-shadow-sm: 0 4px 14px -6px rgb(23 18 12 / 10%);
@@ -57,9 +58,9 @@ html.dark {
   --rg-bg-alt: #101215;
   --rg-surface: #131518;
   --rg-surface-2: #191c20;
-  --rg-ink: #f5f1ea;
-  --rg-text: #d2cdc5;
-  --rg-muted: #97918a;
+  --rg-ink: #f9f9f9;
+  --rg-text: #d8d8d8;
+  --rg-muted: #b9b9b9;
   --rg-faint: #6f6b65;
   --rg-line: #24272c;
   --rg-line-soft: #1c1f23;
@@ -70,18 +71,19 @@ html.dark {
   --rg-header-bg: rgb(12 13 15 / 84%);
   --rg-track: #24272c;
 
-  --rg-accent: #f0601f;
-  --rg-accent-hover: #ff7a3d;
-  --rg-accent-text: #ff8a55;
-  --rg-accent-soft: rgb(240 96 31 / 14%);
-  --rg-accent-line: rgb(240 96 31 / 34%);
+  --rg-accent: #f9f9f9;
+  --rg-on-accent: #000000;
+  --rg-accent-hover: #d8d8d8;
+  --rg-accent-text: #f9f9f9;
+  --rg-accent-soft: rgb(249 249 249 / 14%);
+  --rg-accent-line: rgb(249 249 249 / 34%);
   --rg-accent-warm: #fbbf24;
-  --rg-hero-glow: rgb(240 96 31 / 16%);
+  --rg-hero-glow: rgb(249 249 249 / 16%);
   --rg-blue: #6b97ff;
   --rg-danger-text: #fca5a5;
 
   --rg-code-bg: #1a1d22;
-  --rg-code-text: #ff9b6b;
+  --rg-code-text: #e4e4e9;
 
   --rg-shadow-xs: 0 1px 2px rgb(0 0 0 / 30%);
   --rg-shadow-sm: 0 4px 14px -6px rgb(0 0 0 / 50%);
@@ -117,7 +119,7 @@ body {
 }
 
 ::selection {
-  background: rgb(230 80 18 / 22%);
+  background: var(--rg-accent-soft);
   color: var(--rg-ink);
 }
 
@@ -230,14 +232,15 @@ svg {
 }
 
 .rg-btn--primary {
+  border-radius: 8px;
   background: var(--rg-accent);
-  box-shadow: 0 10px 22px -12px rgb(230 80 18 / 65%);
-  color: #fff;
+  box-shadow: 0 10px 22px -12px rgb(0 0 0 / 65%);
+  color: var(--rg-on-accent);
 }
 
 .rg-btn--primary:hover {
   background: var(--rg-accent-hover);
-  color: #fff;
+  color: var(--rg-on-accent);
   transform: translateY(-1px);
 }
 

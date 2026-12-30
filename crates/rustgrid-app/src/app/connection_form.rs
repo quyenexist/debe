@@ -401,13 +401,17 @@ impl AppView {
                     .cursor_pointer()
                     .border_b(px(2.0))
                     .border_color(if active {
-                        rgb(theme.text)
+                        rgb(theme.primary)
                     } else {
                         rgba(0x00000000)
                     })
-                    .text_color(rgb(if active { theme.text } else { theme.text_muted }))
+                    .text_color(rgb(if active {
+                        theme.primary
+                    } else {
+                        theme.text_muted
+                    }))
                     .font_weight(if active {
-                        FontWeight::MEDIUM
+                        FontWeight::SEMIBOLD
                     } else {
                         FontWeight::NORMAL
                     })
@@ -419,7 +423,7 @@ impl AppView {
                     }))
                     .child(
                         div()
-                            .text_size(px(13.5))
+                            .text_size(px(14.0))
                             .child(t!(tab.label_key()).to_string()),
                     )
                     .when(
@@ -3486,22 +3490,23 @@ fn outline_icon_button(
         .flex_row()
         .items_center()
         .gap_2()
-        .h(px(28.0))
+        .h(px(ui::FORM_ACTION_HEIGHT))
         .px_3()
-        .rounded(px(6.0))
+        .rounded(px(ui::CONTROL_RADIUS))
         .border_1()
         .border_color(rgb(theme.border))
         .bg(rgb(theme.dialog_bg))
         .cursor_pointer()
-        .text_size(px(12.5))
+        .text_size(px(ui::LABEL_SIZE))
+        .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(theme.text))
         .hover(move |style| style.bg(rgb(theme.button_hover_bg)))
         .on_click(on_click)
         .child(
             svg()
                 .path(icon_path)
-                .w(px(14.0))
-                .h(px(14.0))
+                .w(px(16.0))
+                .h(px(16.0))
                 .text_color(rgb(theme.text)),
         )
         .child(label)
@@ -3521,21 +3526,23 @@ fn primary_icon_button(
         .flex_row()
         .items_center()
         .gap_2()
-        .h(px(28.0))
+        .h(px(ui::FORM_ACTION_HEIGHT))
         .px_3()
-        .rounded(px(6.0))
+        .rounded(px(ui::CONTROL_RADIUS))
         .bg(rgb(theme.primary))
         .cursor_pointer()
-        .text_size(px(12.5))
-        .text_color(rgb(theme.dialog_bg))
-        .hover(move |style| style.opacity(0.9))
+        .text_size(px(ui::LABEL_SIZE))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(theme.on_primary))
+        .hover(move |style| style.bg(rgb(theme.primary_hover)))
+        .active(move |style| style.bg(rgb(theme.primary_pressed)))
         .on_click(on_click)
         .child(
             svg()
                 .path(icon_path)
-                .w(px(14.0))
-                .h(px(14.0))
-                .text_color(rgb(theme.dialog_bg)),
+                .w(px(16.0))
+                .h(px(16.0))
+                .text_color(rgb(theme.on_primary)),
         )
         .child(label)
 }

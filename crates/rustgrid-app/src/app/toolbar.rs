@@ -477,10 +477,14 @@ impl AppView {
             .px_2()
             .flex_none()
             .h(px(52.0))
-            .rounded_sm()
+            .rounded(px(ui::PANEL_RADIUS))
             .when(enabled, |style| style.cursor_pointer())
             .text_color(rgb(text_color))
-            .when(active, move |style| style.bg(rgb(theme.brand_muted)))
+            .when(active, move |style| {
+                style
+                    .bg(rgb(theme.brand_muted))
+                    .font_weight(FontWeight::SEMIBOLD)
+            })
             .when(!active && enabled, move |style| {
                 style.hover(move |style| style.bg(rgb(theme.tree_hover_bg)))
             })
@@ -494,8 +498,8 @@ impl AppView {
                     .child(
                         svg()
                             .path(icon)
-                            .w(px(22.0))
-                            .h(px(22.0))
+                            .w(px(24.0))
+                            .h(px(24.0))
                             .flex_none()
                             .text_color(rgb(text_color)),
                     )
@@ -510,7 +514,12 @@ impl AppView {
                         )
                     }),
             )
-            .child(div().text_size(px(11.0)).whitespace_nowrap().child(label))
+            .child(
+                div()
+                    .text_size(px(ui::LABEL_SIZE))
+                    .whitespace_nowrap()
+                    .child(label),
+            )
     }
 
     /// The `(connection_index, database_index)` implied by the connection tree's current

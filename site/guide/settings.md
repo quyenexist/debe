@@ -22,10 +22,10 @@ Configures the interface language, start-up/workspace behaviour and the data dir
 
 ### Storage location
 
-Sets where RustGrid keeps its user data. Connections, queries, backups and session data are all stored here; changing the directory moves the existing data to the new location first.
+Sets where DeBe keeps its user data. Connections, queries, backups and session data are all stored here; changing the directory moves the existing data to the new location first.
 
 - **Data directory** is the folder that holds everything below. Use **Browse...** to pick another folder.
-- Changing the directory copies the existing data there before switching, so nothing is left behind. A target folder that already contains RustGrid data is refused.
+- Changing the directory copies the existing data there before switching, so nothing is left behind. A target folder that already contains DeBe data is refused.
 - **Restore default location** points the field back at the platform's default configuration directory.
 
 #### What is stored here
