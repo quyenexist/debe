@@ -203,6 +203,8 @@ impl Driver for RedisDriver {
                     read_only: true,
                     init_sql: false,
                 },
+                // Redis cannot negotiate; `Preferred` retries in plain text.
+                default_tls: rustgrid_core::TlsMode::Disabled,
             },
             table_designer: TableDesignerSpec::default(),
             order: 65,

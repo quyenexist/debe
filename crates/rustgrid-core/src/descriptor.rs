@@ -8,6 +8,7 @@
 use crate::capability::DriverCapabilities;
 use crate::driver::DatabaseEditorSpec;
 use crate::model::{ColumnDef, DriverId, IndexDef};
+use crate::options::TlsMode;
 
 /// How a driver's icon is drawn in the connection tree and menus.
 ///
@@ -254,6 +255,11 @@ pub struct ConnectionFormSpec {
     pub options: Vec<ConnectionFieldSpec>,
     /// Which standard 高级 fields the engine honors; the rest are hidden.
     pub advanced: AdvancedFields,
+    /// The TLS mode a new connection starts with; saved and imported profiles keep their own.
+    /// Declare `Preferred` only when the driver negotiates it on the server's port and never
+    /// retries in plain text after a failed handshake. An engine that has to guess (or that treats
+    /// `Preferred` as mandatory TLS) stays `Disabled`, so the form does not promise encryption.
+    pub default_tls: TlsMode,
 }
 
 impl Default for ConnectionFormSpec {
@@ -272,6 +278,7 @@ impl Default for ConnectionFormSpec {
             optional_fields: Vec::new(),
             options: Vec::new(),
             advanced: AdvancedFields::ALL,
+            default_tls: TlsMode::Disabled,
         }
     }
 }

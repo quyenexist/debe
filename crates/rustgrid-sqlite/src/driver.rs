@@ -210,6 +210,7 @@ impl Driver for SqliteDriver {
                     init_sql: true,
                     ..AdvancedFields::NONE
                 },
+                default_tls: rustgrid_core::TlsMode::Disabled,
             },
             order: 40,
         }
