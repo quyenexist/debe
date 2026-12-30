@@ -3451,8 +3451,6 @@ dependencies = [
 [[package]]
 name = "gpui-fast-macos"
 version = "0.1.22"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6179f1452b46e61bb81ea4d865293ff32f32b4e92b3f174864581cc56990f5bc"
 dependencies = [
  "accesskit 0.24.1",
  "accesskit_macos 0.26.3",

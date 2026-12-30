@@ -31,6 +31,7 @@ exclude = [
     "vendor/moxcms",
     "vendor/gpui-component",
     "vendor/gpui-base",
+    "vendor/gpui-fast-macos",
 ]
 
 [workspace.package]
@@ -213,6 +214,9 @@ gpui-component = { path = "vendor/gpui-component" }
 # gpui-base 0.13.0 with CJK word boundaries in `vendor/gpui-base/RUSTGRID_PATCHES.md`:
 # double-clicking Chinese text in the SQL editor selects the whole phrase, not one character.
 gpui-base = { path = "vendor/gpui-base" }
+# gpui-fast-macos 0.1.22 keeping popups open when another app is activated; see
+# `vendor/gpui-fast-macos/RUSTGRID_PATCHES.md`.
+gpui-fast-macos = { path = "vendor/gpui-fast-macos" }
 # oracledb 26.0.0-beta.4 and tiberius 0.13.0 enable rustls' aws-lc-rs crypto provider through
 # default features; both are patched to select the smaller ring provider the rest of the stack
 # already uses, so the aws-lc-rs/aws-lc-sys code is not linked into RustGrid. See their
