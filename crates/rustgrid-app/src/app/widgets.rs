@@ -53,6 +53,7 @@ impl AppView {
 pub(super) fn error_text(error: &Error) -> String {
     match error {
         Error::AuthenticationRequired => t!("error.authentication_required").to_string(),
+        Error::SshHostKey(issue) => super::host_key::host_key_text(issue),
         _ => error.to_string(),
     }
 }

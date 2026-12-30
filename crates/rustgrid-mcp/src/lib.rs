@@ -168,7 +168,13 @@ impl Backend {
             }
         })
         .await
-        .map_err(|_| FAIL)?;
+        .map_err(|error| match error {
+            // Nobody can answer a trust question here, and a bare failure would hide the cause.
+            rustgrid_core::Error::SshHostKey(issue) => {
+                format!("{issue}. Open this connection in the desktop app to review the key")
+            }
+            _ => FAIL.to_string(),
+        })?;
         Ok(slot)
     }
 

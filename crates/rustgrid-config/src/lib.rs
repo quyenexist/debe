@@ -1,6 +1,7 @@
 mod history;
 pub mod mcp;
 mod secrets;
+mod ssh_hosts;
 pub mod transfer;
 
 use std::collections::BTreeMap;
@@ -12,6 +13,7 @@ use rustgrid_core::{ConnectionProfile, SavedBackup, SavedQuery, SavedTransfer};
 use serde::{Deserialize, Serialize};
 
 pub use history::QueryHistoryEntry;
+pub use ssh_hosts::install_ssh_host_key_lookup;
 
 const CURRENT_VERSION: u32 = 3;
 /// Profiles written before this version carried the connection form's old pre-filled 30-second

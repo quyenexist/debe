@@ -1,3 +1,4 @@
+use super::host_key::{HostKeyPrompt, HostKeyRetry};
 use super::*;
 
 impl AppView {
@@ -285,7 +286,7 @@ impl AppView {
                         view.load_databases(index, cx);
                     }
                     Err(error) => {
-                        view.test_status = TestStatus::Failed(super::widgets::error_text(&error));
+                        view.test_status = failed_status(error, HostKeyRetry::SaveForm);
                         cx.notify();
                     }
                 }
@@ -342,7 +343,7 @@ impl AppView {
                     let _ = runtime.spawn(async move { connection.close().await }).await;
                     TestStatus::Success
                 }
-                Ok(Err(error)) => TestStatus::Failed(super::widgets::error_text(&error)),
+                Ok(Err(error)) => failed_status(error, HostKeyRetry::TestForm),
                 Err(error) if error.is_cancelled() => return,
                 Err(error) => TestStatus::Failed(super::widgets::error_text(&Error::other(error))),
             };
@@ -381,6 +382,17 @@ impl AppView {
         self.persist_secrets(cx);
         self.connect(index, cx);
         cx.notify();
+    }
+}
+
+/// The form status of a failed attempt: a host key question is answered in place, anything else is
+/// a message.
+fn failed_status(error: Error, retry: HostKeyRetry) -> TestStatus {
+    match error {
+        Error::SshHostKey(issue) => {
+            TestStatus::HostKey(Box::new(HostKeyPrompt::new(*issue, retry)))
+        }
+        error => TestStatus::Failed(super::widgets::error_text(&error)),
     }
 }
 

@@ -79,6 +79,8 @@ impl AppView {
             Some(DialogKind::Collection)
         } else if self.password_prompt.is_some() {
             Some(DialogKind::Password)
+        } else if !self.host_key_prompts.is_empty() {
+            Some(DialogKind::HostKey)
         } else if self.save_query_dialog.is_some() {
             Some(DialogKind::SaveQuery)
         } else if self.unsaved_confirm.is_some() {
@@ -124,6 +126,7 @@ impl AppView {
             Some(DialogKind::PasteProgress) => self.open_paste_progress_dialog(window, cx),
             Some(DialogKind::Collection) => self.open_collection_modal(window, cx),
             Some(DialogKind::Password) => self.open_password_prompt(window, cx),
+            Some(DialogKind::HostKey) => self.open_host_key_dialog(window, cx),
             Some(DialogKind::SaveQuery) => self.open_save_query_dialog(window, cx),
             Some(DialogKind::Error) => self.open_error_dialog(window, cx),
             Some(DialogKind::Confirm) => self.open_confirm_dialog(window, cx),

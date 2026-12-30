@@ -224,6 +224,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         profiles::admin(&args)?;
         return Ok(());
     }
+    rustgrid_config::install_ssh_host_key_lookup();
     let server = Server {
         tool_router: Server::tool_router(),
         backend: Arc::new(Backend::default()),

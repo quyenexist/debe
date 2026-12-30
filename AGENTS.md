@@ -33,7 +33,7 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   scripts). **No sqlx / GPUI / OS deps.**
 - `crates/rustgrid-config` — OS config dir + migrations: `connections.json`, `settings.json`,
   `queries.json`, `backups.json`, `transfers.json`, `databases.json`, `session.json`,
-  `data-dir.json`, encrypted `secrets.json` + `secret.key` (XChaCha20-Poly1305 keyed by profile
+  `data-dir.json`, `ssh-hosts.json` (trusted SSH host keys), encrypted `secrets.json` + `secret.key` (XChaCha20-Poly1305 keyed by profile
   id; passwords never in profile). `transfer.rs` imports/exports connections (`.rgc` with groups,
   Navicat `.ncx`, DBX `.json`, DataGrip clipboard/`dataSources.xml`). `RUSTGRID_CONFIG_DIR`
   overrides the config dir (tests/portable).
@@ -45,7 +45,9 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   `rustgrid-postgresql` (sqlx postgres, pool per database), `rustgrid-oracle` (oracledb),
   `rustgrid-clickhouse` (HTTP client), `rustgrid-redis` (redis-rs, RESP2), `rustgrid-mongodb`
   (official driver), `rustgrid-odbc` (default app feature `driver-odbc`, runtime ODBC manager),
-  `rustgrid-tunnel` (shared SSH/SOCKS5/HTTP used by network drivers).
+  `rustgrid-tunnel` (shared SSH/SOCKS5/HTTP used by network drivers). SSH layers check the
+  server's host key before authenticating and fail with `Error::SshHostKey`; a process that never
+  calls `rustgrid_config::install_ssh_host_key_lookup` refuses every SSH server.
 - `vendor/*` — patched crates via `[patch.crates-io]`: `sqlx-mysql` (middleware fixes: no
   `CLIENT_DEPRECATE_EOF`, `select_database`, `server_version_string`), `libsqlite3-sys`
   (SQLCipher + libtomcrypt, no OpenSSL/Perl), `oracledb`/`tiberius` (rustls `ring`, no aws-lc),
