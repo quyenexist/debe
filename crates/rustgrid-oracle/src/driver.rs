@@ -328,6 +328,8 @@ impl Driver for OracleDriver {
                     init_sql: true,
                     ..AdvancedFields::NONE
                 },
+                // Any TLS mode means TCPS, which needs its own listener port.
+                default_tls: rustgrid_core::TlsMode::Disabled,
             },
             order: 30,
         }

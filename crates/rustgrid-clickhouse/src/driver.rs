@@ -144,6 +144,8 @@ impl Driver for ClickHouseDriver {
                     // would only affect its own request, so the field is not offered.
                     init_sql: false,
                 },
+                // HTTP and HTTPS use separate ports; `Preferred` retries in plain text.
+                default_tls: rustgrid_core::TlsMode::Disabled,
             },
             order: 55,
         }

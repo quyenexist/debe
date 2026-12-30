@@ -154,6 +154,8 @@ impl Driver for MongoDriver {
                     read_only: true,
                     init_sql: false,
                 },
+                // MongoDB cannot negotiate: `Preferred` would require TLS.
+                default_tls: rustgrid_core::TlsMode::Disabled,
             },
             table_designer: Default::default(),
             order: 70,

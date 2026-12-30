@@ -327,6 +327,8 @@ impl Driver for SqlServerDriver {
                 ],
                 // SQL Server honors every standard 高级 field.
                 advanced: AdvancedFields::ALL,
+                // `Preferred` asks for full encryption and fails if the server declines.
+                default_tls: rustgrid_core::TlsMode::Preferred,
             },
             order: 50,
         }

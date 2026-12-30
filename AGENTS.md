@@ -114,7 +114,9 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   (`Network`/`File`/`Odbc`), `tabs` (`Databases`/`Tls`/`Tunnel`/`Advanced`), `labels` renames/hides
   standard fields (`visible_when`), `options` (`ConnectionFieldSpec` stored in
   `profile.options`, i18n `label_key`/`hint_key`, `ConnectionFieldKind`, page, `visible_when`,
-  rendered before 记住密码), `advanced` gates standard advanced fields, `optional_fields` drops
+  rendered before 记住密码), `advanced` gates standard advanced fields, `default_tls` is
+  the mode a new connection starts with (`Preferred` only where the driver negotiates TLS and never
+  retries in plain text: MySQL/MariaDB, PostgreSQL, SQL Server), `optional_fields` drops
   the `*` (Redis blank user = password-only AUTH/`default`). TLS/tunnel tabs appear only while
   their switches are on; options round-trip without migrating `connections.json`. ODBC keeps only
   the plain form (no TLS/tunnel/advanced). `Driver::default_username` seeds new forms

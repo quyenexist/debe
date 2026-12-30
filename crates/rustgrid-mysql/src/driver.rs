@@ -115,6 +115,7 @@ impl Driver for MysqlDriver {
                     placement: ConnectionFieldPlacement::Trailing,
                     required: false,
                 }],
+                default_tls: TlsMode::Preferred,
                 ..Default::default()
             },
             order: 10,
@@ -204,7 +205,10 @@ impl Driver for MariaDbDriver {
                 .with(DriverCapability::Sequences)
                 .with(DriverCapability::Transactions),
             database_editor: self.database_editor(),
-            connection_form: Default::default(),
+            connection_form: ConnectionFormSpec {
+                default_tls: TlsMode::Preferred,
+                ..Default::default()
+            },
             order: 60,
         }
     }

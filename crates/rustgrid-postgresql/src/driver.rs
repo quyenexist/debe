@@ -2,11 +2,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use rustgrid_core::{
-    AccountKind, AutoIncrementRule, Connection, ConnectionConfig, DatabaseEditorSpec,
-    DefaultSuggestion, DesignerColumnOption, DesignerFieldColumn, DesignerIndexColumn,
-    DesignerIndexKind, DesignerTab, Driver, DriverCapabilities, DriverCapability, DriverDescriptor,
-    DriverDialect, DriverIconStyle, DriverId, Error, Result, TableDesignerSpec, TlsMode,
-    TriggerDefinition, UserEditorSpec,
+    AccountKind, AutoIncrementRule, Connection, ConnectionConfig, ConnectionFormSpec,
+    DatabaseEditorSpec, DefaultSuggestion, DesignerColumnOption, DesignerFieldColumn,
+    DesignerIndexColumn, DesignerIndexKind, DesignerTab, Driver, DriverCapabilities,
+    DriverCapability, DriverDescriptor, DriverDialect, DriverIconStyle, DriverId, Error, Result,
+    TableDesignerSpec, TlsMode, TriggerDefinition, UserEditorSpec,
 };
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{PgPool, Row};
@@ -204,7 +204,10 @@ impl Driver for PostgresDriver {
                 .with(DriverCapability::Sequences)
                 .with(DriverCapability::Transactions),
             database_editor: self.database_editor(),
-            connection_form: Default::default(),
+            connection_form: ConnectionFormSpec {
+                default_tls: TlsMode::Preferred,
+                ..Default::default()
+            },
             order: 20,
         }
     }

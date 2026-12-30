@@ -163,16 +163,11 @@ impl AppView {
         cx: &mut Context<'_, Self>,
     ) {
         self.editing = None;
-        let (default_port, default_username) = self
-            .registry
-            .get(&driver)
-            .map(|driver| (driver.default_port(), driver.default_username()))
-            .unwrap_or((3306, "root"));
-        self.show_form(
-            ConnectionForm::for_driver(driver, default_port, default_username),
-            window,
-            cx,
-        );
+        let form = match self.registry.get(&driver) {
+            Some(driver) => ConnectionForm::for_new_connection(driver.as_ref()),
+            None => ConnectionForm::for_driver(driver, 3306, "root"),
+        };
+        self.show_form(form, window, cx);
     }
 
     pub(super) fn open_edit_form(

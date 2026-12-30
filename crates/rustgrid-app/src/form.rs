@@ -4,7 +4,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use rustgrid_core::{
     AdvancedFields, ConnectionFieldKind, ConnectionFieldLabel, ConnectionFieldSpec,
     ConnectionFormSpec, ConnectionHomePage, ConnectionOptions, ConnectionPage, ConnectionProfile,
-    ConnectionStandardField, DriverId, TlsMode,
+    ConnectionStandardField, Driver, DriverId, TlsMode,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -145,6 +145,17 @@ impl ConnectionForm {
             username: default_username.to_string(),
             ..Self::default()
         }
+    }
+
+    /// The form New Connection opens for `driver`: its default port, username and TLS mode.
+    pub fn for_new_connection(driver: &dyn Driver) -> Self {
+        let mut form = Self::for_driver(
+            driver.id(),
+            driver.default_port(),
+            driver.default_username(),
+        );
+        form.settings.tls.mode = driver.descriptor().connection_form.default_tls;
+        form
     }
 
     pub fn from_profile(
@@ -686,6 +697,42 @@ mod tests {
         );
     }
 
+    /// Only engines that negotiate TLS without falling back to plain text after a failure start
+    /// encrypted.
+    #[test]
+    fn only_a_new_connection_defaults_to_preferred_tls() {
+        let registry = crate::builtin_registry();
+        for (id, mode) in [
+            ("mysql", TlsMode::Preferred),
+            ("mariadb", TlsMode::Preferred),
+            ("postgresql", TlsMode::Preferred),
+            ("sqlserver", TlsMode::Preferred),
+            ("oracle", TlsMode::Disabled),
+            ("clickhouse", TlsMode::Disabled),
+            ("mongodb", TlsMode::Disabled),
+            ("redis", TlsMode::Disabled),
+            ("sqlite", TlsMode::Disabled),
+        ] {
+            let driver = registry.get(&DriverId::new(id)).expect(id);
+            let form = ConnectionForm::for_new_connection(driver.as_ref());
+            assert_eq!(form.settings.tls.mode, mode, "{id}");
+            // The choice is written out, so changing the default later cannot alter it.
+            let saved = serde_json::to_string(&form.to_profile()).unwrap();
+            let loaded: ConnectionProfile = serde_json::from_str(&saved).unwrap();
+            assert_eq!(loaded.settings.tls.mode, mode, "{id}");
+        }
+
+        // A profile saved without any TLS setting was a plain connection and stays one.
+        let saved: ConnectionProfile = serde_json::from_str(
+            r#"{"id":"1","name":"old","driver":"mysql","host":"h","port":3306,"username":"root"}"#,
+        )
+        .unwrap();
+        let mut form = ConnectionForm::from_profile(&saved, None, false);
+        let driver = registry.get(&saved.driver).unwrap();
+        form.apply_spec(&driver.descriptor().connection_form);
+        assert_eq!(form.settings.tls.mode, TlsMode::Disabled);
+    }
+
     /// A new connection form starts with the engine's own default port and username, so a
     /// PostgreSQL or SQL Server connection no longer opens with MySQL's `root`.
     #[test]
@@ -890,6 +937,7 @@ mod tests {
                 },
             ],
             advanced: AdvancedFields::NONE,
+            default_tls: TlsMode::Disabled,
         };
 
         let mut form = ConnectionForm::default();
