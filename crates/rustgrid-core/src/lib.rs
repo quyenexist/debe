@@ -1,3 +1,4 @@
+pub mod cancel;
 pub mod capability;
 pub mod descriptor;
 pub mod dialect;
@@ -18,6 +19,7 @@ pub mod sync;
 pub mod user;
 pub mod view;
 
+pub use cancel::{CancelOutcome, CancelState, QueryCancel};
 pub use capability::{DriverCapabilities, DriverCapability};
 pub use descriptor::{
     AdvancedFields, AutoIncrementRule, ColumnLengthDefault, ColumnOnUpdateRule,

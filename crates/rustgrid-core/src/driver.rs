@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
+use crate::cancel::QueryCancel;
 use crate::capability::DriverCapabilities;
 use crate::descriptor::{ConnectionFormSpec, DriverDescriptor, DriverIconStyle, TableDesignerSpec};
 use crate::dialect::DriverDialect;
@@ -344,6 +345,13 @@ pub trait ScriptSession: Send {
     /// can return several). The default returns [`ScriptSession::execute`]'s single result.
     async fn execute_many(&mut self, sql: &str) -> Result<Vec<QueryResult>> {
         Ok(vec![self.execute(sql).await?])
+    }
+
+    /// The handle that stops this session's running statement on the server, usable while
+    /// [`Self::execute`] is in flight. `None` when the engine or this server cannot do that: a
+    /// stopped statement may then keep running there.
+    fn cancel_handle(&self) -> Option<Arc<dyn QueryCancel>> {
+        None
     }
 }
 

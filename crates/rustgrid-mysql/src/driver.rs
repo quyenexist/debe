@@ -93,7 +93,8 @@ impl Driver for MysqlDriver {
                 .with(DriverCapability::DatabaseManagement)
                 .with(DriverCapability::Users)
                 .with(DriverCapability::Routines)
-                .with(DriverCapability::Transactions),
+                .with(DriverCapability::Transactions)
+                .with(DriverCapability::QueryCancel),
             database_editor: self.database_editor(),
             connection_form: ConnectionFormSpec {
                 options: vec![ConnectionFieldSpec {
@@ -202,7 +203,8 @@ impl Driver for MariaDbDriver {
                 .with(DriverCapability::Users)
                 .with(DriverCapability::Routines)
                 .with(DriverCapability::Sequences)
-                .with(DriverCapability::Transactions),
+                .with(DriverCapability::Transactions)
+                .with(DriverCapability::QueryCancel),
             database_editor: self.database_editor(),
             connection_form: Default::default(),
             order: 60,

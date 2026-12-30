@@ -202,7 +202,8 @@ impl Driver for PostgresDriver {
                 .with(DriverCapability::Schemas)
                 .with(DriverCapability::Extensions)
                 .with(DriverCapability::Sequences)
-                .with(DriverCapability::Transactions),
+                .with(DriverCapability::Transactions)
+                .with(DriverCapability::QueryCancel),
             database_editor: self.database_editor(),
             connection_form: Default::default(),
             order: 20,

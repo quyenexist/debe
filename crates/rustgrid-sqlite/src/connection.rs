@@ -1,14 +1,15 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use crate::cancel::SqliteCancel;
 use crate::transaction::SqliteGridTransaction;
 use async_trait::async_trait;
 use rustgrid_core::{
     BackupObjectKind, CellValue, ColumnDef, ColumnInfo, Connection, DatabaseInfo, DatabaseOptions,
     DriverId, Error, FilterCondition, FilterConjunction, FilterNode, FilterOperator, ForeignKeyDef,
-    IndexColumnDef, IndexDef, ObjectDump, ObjectKind, PageRequest, QueryResult, Result, RowInsert,
-    RowUpdate, ScriptSession, TableInfo, TableOptions, TablePage, TableSchema, TableStatus,
-    Transaction, TriggerDef, ViewDetails, ViewEdit, ViewInfo,
+    IndexColumnDef, IndexDef, ObjectDump, ObjectKind, PageRequest, QueryCancel, QueryResult,
+    Result, RowInsert, RowUpdate, ScriptSession, TableInfo, TableOptions, TablePage, TableSchema,
+    TableStatus, Transaction, TriggerDef, ViewDetails, ViewEdit, ViewInfo,
 };
 use sqlx::error::DatabaseError;
 use sqlx::sqlite::{SqliteColumn, SqliteRow};
@@ -164,12 +165,18 @@ impl SqliteConnection {
 /// [`rustgrid_core::ScriptSession`]).
 struct SqliteScriptSession {
     connection: PoolConnection<Sqlite>,
+    cancel: Arc<SqliteCancel>,
 }
 
 #[async_trait]
 impl ScriptSession for SqliteScriptSession {
     async fn execute(&mut self, sql: &str) -> Result<QueryResult> {
-        execute_one(&mut self.connection, sql).await
+        let cancel = self.cancel.clone();
+        cancel.watch(execute_one(&mut self.connection, sql)).await
+    }
+
+    fn cancel_handle(&self) -> Option<Arc<dyn QueryCancel>> {
+        Some(self.cancel.clone())
     }
 }
 
@@ -190,8 +197,9 @@ impl Connection for SqliteConnection {
         &self,
         _database: Option<&str>,
     ) -> Result<Option<Box<dyn ScriptSession>>> {
-        let connection = self.pool.acquire().await.map_err(map_query_error)?;
-        Ok(Some(Box::new(SqliteScriptSession { connection })))
+        let mut connection = self.pool.acquire().await.map_err(map_query_error)?;
+        let cancel = SqliteCancel::for_session(&mut connection).await?;
+        Ok(Some(Box::new(SqliteScriptSession { connection, cancel })))
     }
 
     async fn begin_transaction(&self, _database: &str) -> Result<Option<Arc<dyn Transaction>>> {

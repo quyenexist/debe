@@ -1,14 +1,15 @@
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use gpui::ScrollHandle;
 use rustgrid_core::{
     CellValue, ColumnInfo, Connection, ConnectionProfile, DriverDialect, FilterCondition,
-    FilterConjunction, FilterNode, FilterOperator, QueryResult, RoutineDetails, RoutineInfo,
-    RoutineKind, SequenceInfo, SortColumn, TableInfo, TableStatus, ViewDetails, is_numeric_literal,
-    is_numeric_type,
+    FilterConjunction, FilterNode, FilterOperator, QueryCancel, QueryResult, RoutineDetails,
+    RoutineInfo, RoutineKind, SequenceInfo, SortColumn, TableInfo, TableStatus, ViewDetails,
+    is_numeric_literal, is_numeric_type,
 };
 
 #[derive(Default)]
@@ -744,6 +745,62 @@ impl BatchQuery {
     }
 }
 
+/// What Stop needs to end a query run, shared between the tab and the running task.
+#[derive(Default)]
+pub struct RunCancel {
+    stopped: AtomicBool,
+    /// Whether a statement may be on the server right now.
+    executing: AtomicBool,
+    handle: Mutex<Option<Arc<dyn QueryCancel>>>,
+}
+
+/// What Stop found in progress (see [`RunCancel::stop`]).
+pub enum StopTarget {
+    /// No statement was on the server.
+    Nothing,
+    /// A statement the server can be asked to end.
+    Statement(Arc<dyn QueryCancel>),
+    /// A statement this engine has no way to end.
+    Unstoppable,
+}
+
+impl RunCancel {
+    /// Remember the session that runs the next statements.
+    pub fn attach(&self, handle: Option<Arc<dyn QueryCancel>>) {
+        *self.handle.lock().unwrap_or_else(PoisonError::into_inner) = handle;
+    }
+
+    /// Announce the next statement. `false` once stopped: do not send it.
+    pub fn begin_statement(&self) -> bool {
+        self.executing.store(true, Ordering::SeqCst);
+        if self.is_stopped() {
+            self.end_statement();
+            return false;
+        }
+        true
+    }
+
+    pub fn end_statement(&self) {
+        self.executing.store(false, Ordering::SeqCst);
+    }
+
+    pub fn is_stopped(&self) -> bool {
+        self.stopped.load(Ordering::SeqCst)
+    }
+
+    /// Let no further statement run, and report what is left to end on the server.
+    pub fn stop(&self) -> StopTarget {
+        self.stopped.store(true, Ordering::SeqCst);
+        if !self.executing.load(Ordering::SeqCst) {
+            return StopTarget::Nothing;
+        }
+        match &*self.handle.lock().unwrap_or_else(PoisonError::into_inner) {
+            Some(handle) => StopTarget::Statement(handle.clone()),
+            None => StopTarget::Unstoppable,
+        }
+    }
+}
+
 /// An open SQL editor tab. `sql` is the editable document; `caret` and `anchor` are byte
 /// offsets into it, so they can be matched against `TextLayout` indices directly.
 pub struct QueryTab {
@@ -792,8 +849,8 @@ pub struct QueryTab {
     pub format_undo: Option<(String, String)>,
     /// Statements the last run skipped because of the statement limit (the 信息 tab says so).
     pub skipped_statements: usize,
-    /// Set by Stop: the running script runs no further statement.
-    pub run_cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
+    /// Lets Stop reach the run in progress.
+    pub run_cancel: Option<std::sync::Arc<RunCancel>>,
     /// The id of the grid in `AppView::grids` that shows this tab's active result set, if any.
     pub grid_id: Option<u64>,
     /// `Some` when this tab edits a stored routine instead of a free-form query.

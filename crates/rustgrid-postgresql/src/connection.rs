@@ -2,16 +2,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use crate::cancel::PostgresCancel;
 use crate::transaction::PostgresGridTransaction;
 use async_trait::async_trait;
 use futures_util::TryStreamExt;
 use rustgrid_core::{
     BackupObjectKind, CellValue, ColumnInfo, Connection, DatabaseInfo, DatabaseOptions, DriverId,
     Error, ExtensionChange, ExtensionInfo, FilterNode, ObjectDump, ObjectKind, ObjectPrivilegeRow,
-    PageRequest, PrivilegeCatalog, QueryResult, Result, RoutineDetails, RoutineEdit, RoutineInfo,
-    RoutineKind, RowInsert, RowUpdate, ScriptSession, SequenceInfo, TableInfo, TablePage,
-    TableSchema, TableStatus, Transaction, UserAccount, UserDetails, UserEdit, UserEditSection,
-    ViewDetails, ViewEdit,
+    PageRequest, PrivilegeCatalog, QueryCancel, QueryResult, Result, RoutineDetails, RoutineEdit,
+    RoutineInfo, RoutineKind, RowInsert, RowUpdate, ScriptSession, SequenceInfo, TableInfo,
+    TablePage, TableSchema, TableStatus, Transaction, UserAccount, UserDetails, UserEdit,
+    UserEditSection, ViewDetails, ViewEdit,
 };
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::{AssertSqlSafe, Column, Either, Executor, Row, SqlSafeStr, Statement, TypeInfo};
@@ -451,36 +452,69 @@ impl PostgresConnection {
 /// and temporary objects across the run.
 struct PostgresScriptSession {
     connection: PoolConnection<Postgres>,
+    cancel: Option<Arc<PostgresCancel>>,
+}
+
+impl Drop for PostgresScriptSession {
+    fn drop(&mut self) {
+        // A cancel signal may still be on its way to this session, so no other query may run on it.
+        if self
+            .cancel
+            .as_ref()
+            .is_some_and(|cancel| cancel.is_cancelled())
+        {
+            self.connection.close_on_drop();
+        }
+    }
+}
+
+/// Run one statement and drain its rows without keeping them: Run SQL File reports counts, not a
+/// grid.
+async fn execute_counting(connection: &mut sqlx::PgConnection, sql: &str) -> Result<QueryResult> {
+    let mut rows_affected = 0u64;
+    let mut stream = sqlx::raw_sql(AssertSqlSafe(sql.to_string())).fetch_many(&mut *connection);
+    while let Some(item) = stream.try_next().await.map_err(map_query_error)? {
+        if let Either::Left(done) = item {
+            rows_affected += done.rows_affected();
+        }
+    }
+    drop(stream);
+    Ok(QueryResult {
+        statement: sql.trim().to_string(),
+        columns: Vec::new(),
+        rows: Vec::new(),
+        rows_affected,
+        has_result_set: false,
+        last_insert_id: None,
+    })
 }
 
 #[async_trait]
 impl ScriptSession for PostgresScriptSession {
     async fn execute(&mut self, sql: &str) -> Result<QueryResult> {
-        // One statement per call, run on the pinned connection. Result rows are drained but not
-        // kept — the Run SQL File feature reports counts, not a grid.
-        let mut rows_affected = 0u64;
-        let mut stream =
-            sqlx::raw_sql(AssertSqlSafe(sql.to_string())).fetch_many(&mut *self.connection);
-        while let Some(item) = stream.try_next().await.map_err(map_query_error)? {
-            if let Either::Left(done) = item {
-                rows_affected += done.rows_affected();
-            }
-        }
-        drop(stream);
-        Ok(QueryResult {
-            statement: sql.trim().to_string(),
-            columns: Vec::new(),
-            rows: Vec::new(),
-            rows_affected,
-            has_result_set: false,
-            last_insert_id: None,
-        })
+        let Some(cancel) = self.cancel.clone() else {
+            return execute_counting(&mut self.connection, sql).await;
+        };
+        cancel
+            .watch(sql, execute_counting(&mut self.connection, sql))
+            .await
     }
 
     /// The query editor runs every statement through this session, so its result sets must survive
     /// here; `execute` above is the Run SQL File path, which only needs counts.
     async fn execute_many(&mut self, sql: &str) -> Result<Vec<QueryResult>> {
-        collect_results(&mut self.connection, sql).await
+        let Some(cancel) = self.cancel.clone() else {
+            return collect_results(&mut self.connection, sql).await;
+        };
+        cancel
+            .watch(sql, collect_results(&mut self.connection, sql))
+            .await
+    }
+
+    fn cancel_handle(&self) -> Option<Arc<dyn QueryCancel>> {
+        self.cancel
+            .clone()
+            .map(|cancel| cancel as Arc<dyn QueryCancel>)
     }
 }
 
@@ -503,8 +537,9 @@ impl Connection for PostgresConnection {
         database: Option<&str>,
     ) -> Result<Option<Box<dyn ScriptSession>>> {
         let pool = self.pool(database).await?;
-        let connection = pool.acquire().await.map_err(map_query_error)?;
-        Ok(Some(Box::new(PostgresScriptSession { connection })))
+        let mut connection = pool.acquire().await.map_err(map_query_error)?;
+        let cancel = PostgresCancel::for_session(&pool, &mut connection).await;
+        Ok(Some(Box::new(PostgresScriptSession { connection, cancel })))
     }
 
     /// PostgreSQL resolves unqualified names through `search_path`, which is session state. Point

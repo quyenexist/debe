@@ -8,10 +8,10 @@ use rustgrid_core::{
     BackupObjectKind, CellValue, CheckDef, ColumnDef, ColumnInfo, Connection, DatabaseInfo,
     DatabaseOptions, DriverId, Error, FilterCondition, FilterConjunction, FilterNode,
     FilterOperator, ForeignKeyDef, IndexColumnDef, IndexDef, ObjectDump, ObjectKind,
-    ObjectPrivilegeRow, PageRequest, PrivilegeCatalog, QueryResult, Result, RoutineDetails,
-    RoutineEdit, RoutineInfo, RoutineKind, RowInsert, RowUpdate, ScriptSession, SequenceInfo,
-    TableInfo, TableOptions, TablePage, TableSchema, TableStatus, Transaction, TriggerDef,
-    UserAccount, UserDetails, UserEdit, ViewDetails, ViewEdit, format_member_list,
+    ObjectPrivilegeRow, PageRequest, PrivilegeCatalog, QueryCancel, QueryResult, Result,
+    RoutineDetails, RoutineEdit, RoutineInfo, RoutineKind, RowInsert, RowUpdate, ScriptSession,
+    SequenceInfo, TableInfo, TableOptions, TablePage, TableSchema, TableStatus, Transaction,
+    TriggerDef, UserAccount, UserDetails, UserEdit, ViewDetails, ViewEdit, format_member_list,
     is_member_list_type, is_numeric_literal, is_numeric_type, parse_member_list,
 };
 use sqlx::mysql::{MySqlColumn, MySqlRow};
@@ -21,6 +21,7 @@ use sqlx::{
 };
 use sqlx::{MySql, MySqlConnection, MySqlPool, pool::PoolConnection};
 
+use crate::cancel::MySqlCancel;
 use crate::driver::is_unknown_system_variable;
 use crate::engine::Engine;
 use crate::transaction::MySqlGridTransaction;
@@ -946,16 +947,42 @@ impl MysqlConnection {
 /// `USE` in effect for every statement in the run.
 struct MySqlScriptSession {
     connection: PoolConnection<MySql>,
+    cancel: Option<Arc<MySqlCancel>>,
+}
+
+impl Drop for MySqlScriptSession {
+    fn drop(&mut self) {
+        // A kill may still be on its way to this session, so no other query may run on it.
+        if self
+            .cancel
+            .as_ref()
+            .is_some_and(|cancel| cancel.is_cancelled())
+        {
+            self.connection.close_on_drop();
+        }
+    }
 }
 
 #[async_trait]
 impl ScriptSession for MySqlScriptSession {
     async fn execute(&mut self, sql: &str) -> Result<QueryResult> {
-        execute_one(&mut self.connection, sql).await
+        let Some(cancel) = self.cancel.clone() else {
+            return execute_one(&mut self.connection, sql).await;
+        };
+        cancel.watch(execute_one(&mut self.connection, sql)).await
     }
 
     async fn execute_many(&mut self, sql: &str) -> Result<Vec<QueryResult>> {
-        fetch_results(&mut self.connection, sql).await
+        let Some(cancel) = self.cancel.clone() else {
+            return fetch_results(&mut self.connection, sql).await;
+        };
+        cancel.watch(fetch_results(&mut self.connection, sql)).await
+    }
+
+    fn cancel_handle(&self) -> Option<Arc<dyn QueryCancel>> {
+        self.cancel
+            .clone()
+            .map(|cancel| cancel as Arc<dyn QueryCancel>)
     }
 }
 
@@ -984,7 +1011,14 @@ impl Connection for MysqlConnection {
                 .await
                 .map_err(map_query_error)?;
         }
-        Ok(Some(Box::new(MySqlScriptSession { connection })))
+        // Behind a proxy or a StarRocks front end, the thread id may name another server's session.
+        let cancel =
+            if self.engine == Engine::StarRocks || self.text_protocol() || self.needs_database() {
+                None
+            } else {
+                MySqlCancel::for_session(&self.pool, &mut connection).await
+            };
+        Ok(Some(Box::new(MySqlScriptSession { connection, cancel })))
     }
 
     /// StarRocks has no such transactions, and a proxy session on the text protocol writes without
