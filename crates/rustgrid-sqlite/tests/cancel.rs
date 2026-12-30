@@ -70,3 +70,29 @@ async fn cancel_interrupts_the_statement_and_leaves_the_connection_usable() {
     assert_eq!(results[0].rows.len(), 1);
     let _ = std::fs::remove_file(path);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_row_limit_stops_reading_and_leaves_the_connection_usable() {
+    let (connection, path) = connect("limit").await;
+    let mut session = connection
+        .script_session(None)
+        .await
+        .expect("open a session")
+        .expect("a pinned session");
+    // Never ends by itself, so returning at all proves that reading stopped.
+    let endless = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n";
+    for _ in 0..3 {
+        let results = session.execute_limited(endless, 1000).await.expect("read");
+        assert_eq!(results[0].rows.len(), 1000);
+        assert!(results[0].truncated);
+    }
+    for (limit, rows) in [(3, 3), (10, 3), (2, 2)] {
+        let results = session
+            .execute_limited("SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3", limit)
+            .await
+            .expect("read");
+        assert_eq!(results[0].rows.len(), rows);
+        assert_eq!(results[0].truncated, limit < 3);
+    }
+    let _ = std::fs::remove_file(path);
+}

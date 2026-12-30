@@ -878,6 +878,7 @@ impl ScriptSession for ClickHouseSession {
                 rows_affected: 0,
                 has_result_set: false,
                 last_insert_id: None,
+                truncated: false,
             });
         }
         run_statement(&self.client_for_current_database(), sql).await
@@ -909,6 +910,7 @@ async fn run_statement(client: &Client, sql: &str) -> Result<QueryResult> {
             rows_affected: 0,
             has_result_set: false,
             last_insert_id: None,
+            truncated: false,
         });
     }
     if helpers::returns_result_set(&statement) {
@@ -932,6 +934,7 @@ async fn run_statement(client: &Client, sql: &str) -> Result<QueryResult> {
             rows_affected: 0,
             has_result_set: true,
             last_insert_id: None,
+            truncated: false,
         })
     } else {
         client
@@ -946,6 +949,7 @@ async fn run_statement(client: &Client, sql: &str) -> Result<QueryResult> {
             rows_affected: 0,
             has_result_set: false,
             last_insert_id: None,
+            truncated: false,
         })
     }
 }

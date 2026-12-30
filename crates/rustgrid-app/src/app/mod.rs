@@ -36,6 +36,7 @@ use rustgrid_core::{
 };
 use rustgrid_export::ExportFormat;
 
+use self::query::QueryReread;
 use self::user::UserScope;
 use crate::form::{ConnectionForm, FORM_FIELDS, FormField};
 use crate::list_select::{ListSelection, MarqueeDrag, SelectMode, rects_intersect, selection_mode};
@@ -43,7 +44,7 @@ use crate::runtime::Runtime;
 use crate::session::{
     BatchQuery, BatchResult, BatchTarget, BatchTargetState, Category, CategoryExpansion, CellRange,
     CellSelection, ConnectionNode, ConnectionStatus, DatabaseNode, EditAction, GridFieldLayout,
-    GridState, Loadable, QueryResultPlan, QueryResultSummary, QueryTab, RoutineTab,
+    GridState, Loadable, QueryLimit, QueryResultPlan, QueryResultSummary, QueryTab, RoutineTab,
     RoutineTabState, RunCancel, RunEntry, RunScope, SortRule, StopTarget, ViewExplainTab, ViewTab,
     ViewTabState, compute_column_widths, page_column_widths,
 };
@@ -1049,6 +1050,8 @@ struct ExportSnapshot {
     name: String,
     columns: Vec<ColumnInfo>,
     rows: Arc<Vec<Vec<CellValue>>>,
+    /// Set when `rows` is only the start of a query result: the export reads the rest first.
+    rest: Option<QueryReread>,
 }
 
 /// The 导出 confirmation shown before the wizard opens: a table grid chooses between the whole
@@ -2603,6 +2606,8 @@ enum GridNav {
     Filter,
     Predicate(Vec<FilterNode>),
     Refresh,
+    /// Read more rows of a limited query result.
+    LoadMore,
     /// The page size to apply once the user confirms discarding pending edits.
     PageSize(u64),
     /// Discard the pending edits themselves (the Discard button or Esc).
@@ -3114,6 +3119,8 @@ pub struct AppView {
     single_click_open: bool,
     /// The most statements one query run may execute, 0 for no limit (Options → General).
     max_statements_per_run: u32,
+    /// The most rows a query result shows before the user loads more, 0 for no limit.
+    max_result_rows: u32,
     /// Stop a script at its first failing statement (Options → General).
     stop_on_error: bool,
     /// Each query tab's 信息 text, in a read-only editor (select, Shift+arrows, Ctrl+C), by tab id.
@@ -3276,6 +3283,8 @@ pub struct AppView {
     /// The staged 常规 page statement limit (as typed) and stop-on-error toggle, applied on OK.
     options_max_statements: String,
     options_max_statements_input: Option<Entity<TextInput>>,
+    options_max_result_rows: String,
+    options_max_result_rows_input: Option<Entity<TextInput>>,
     options_stop_on_error: bool,
     /// The Options window's right-click menu on a setting: where, and the setting's label.
     options_copy_menu: Option<(Point<Pixels>, String)>,
@@ -4207,6 +4216,7 @@ impl AppView {
             },
             single_click_open: settings.single_click_open,
             max_statements_per_run: settings.max_statements_per_run,
+            max_result_rows: settings.max_result_rows,
             stop_on_error: settings.stop_on_error,
             update_source: settings.update_source,
             query_info_editors: std::collections::HashMap::new(),
@@ -4369,6 +4379,8 @@ impl AppView {
             backup_sort: DetailSort::default(),
             options_max_statements: settings.max_statements_per_run.to_string(),
             options_max_statements_input: None,
+            options_max_result_rows: settings.max_result_rows.to_string(),
+            options_max_result_rows_input: None,
             options_stop_on_error: settings.stop_on_error,
             options_update_source: settings.update_source,
             options_copy_menu: None,
@@ -4856,6 +4868,7 @@ impl AppView {
             restore_session: self.restore_session,
             single_click_open: self.single_click_open,
             max_statements_per_run: self.max_statements_per_run,
+            max_result_rows: self.max_result_rows,
             stop_on_error: self.stop_on_error,
             update_source: self.update_source,
             window_geometry: if self.restore_session {

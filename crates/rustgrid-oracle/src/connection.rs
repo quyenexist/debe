@@ -110,6 +110,7 @@ impl OracleConnection {
                 rows_affected: 0,
                 has_result_set: false,
                 last_insert_id: None,
+                truncated: false,
             }))
         })
         .await
@@ -183,6 +184,7 @@ fn run_statements(
                 rows_affected: executed.rows_affected(),
                 has_result_set: false,
                 last_insert_id: None,
+                truncated: false,
             }
         };
         results.push(result);
@@ -220,6 +222,7 @@ fn run_query(connection: &OracleRawConnection, sql: &str, statement: &str) -> Re
         rows_affected: 0,
         has_result_set: true,
         last_insert_id: None,
+        truncated: false,
     })
 }
 

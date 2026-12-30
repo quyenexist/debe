@@ -361,6 +361,7 @@ impl PostgresConnection {
             rows_affected,
             has_result_set: false,
             last_insert_id: None,
+            truncated: false,
         })
     }
 
@@ -486,6 +487,7 @@ async fn execute_counting(connection: &mut sqlx::PgConnection, sql: &str) -> Res
         rows_affected,
         has_result_set: false,
         last_insert_id: None,
+        truncated: false,
     })
 }
 
@@ -508,6 +510,18 @@ impl ScriptSession for PostgresScriptSession {
         };
         cancel
             .watch(sql, collect_results(&mut self.connection, sql))
+            .await
+    }
+
+    async fn execute_limited(&mut self, sql: &str, max_rows: usize) -> Result<Vec<QueryResult>> {
+        let Some(cancel) = self.cancel.clone() else {
+            return collect_limited(&mut self.connection, sql, Some(max_rows), None).await;
+        };
+        cancel
+            .watch(
+                sql,
+                collect_limited(&mut self.connection, sql, Some(max_rows), Some(&cancel)),
+            )
             .await
     }
 
@@ -1659,13 +1673,32 @@ async fn collect_results(
     connection: &mut sqlx::PgConnection,
     sql: &str,
 ) -> Result<Vec<QueryResult>> {
+    collect_limited(connection, sql, None, None).await
+}
+
+/// How long to read on past the row limit before asking the server to stop.
+const DRAIN_GRACE: Duration = Duration::from_millis(100);
+
+/// [`collect_results`], keeping at most `max_rows` rows of a single query. The server is then told
+/// through `cancel` to stop sending; where it cannot be, the remaining rows are read and dropped.
+async fn collect_limited(
+    connection: &mut sqlx::PgConnection,
+    sql: &str,
+    max_rows: Option<usize>,
+    cancel: Option<&PostgresCancel>,
+) -> Result<Vec<QueryResult>> {
     let mut stream = sqlx::raw_sql(AssertSqlSafe(sql.to_string())).fetch_many(&mut *connection);
     let mut results: Vec<QueryResult> = Vec::new();
     let mut columns: Vec<ColumnInfo> = Vec::new();
     let mut types: Vec<String> = Vec::new();
     let mut rows: Vec<Vec<CellValue>> = Vec::new();
+    let mut truncated = false;
     while let Some(item) = stream.try_next().await.map_err(map_query_error)? {
         match item {
+            Either::Right(_) if max_rows.is_some_and(|max| rows.len() >= max) => {
+                truncated = true;
+                break;
+            }
             Either::Left(done) => {
                 let has_result_set = !columns.is_empty() || !rows.is_empty();
                 results.push(QueryResult {
@@ -1675,6 +1708,7 @@ async fn collect_results(
                     rows_affected: done.rows_affected(),
                     has_result_set,
                     last_insert_id: None,
+                    truncated: false,
                 });
                 types.clear();
             }
@@ -1699,6 +1733,49 @@ async fn collect_results(
                 rows.push(values);
             }
         }
+    }
+    if truncated {
+        // A small remainder is quicker to read than to stop. How the statement ends no longer
+        // matters: the wanted rows are here.
+        let deadline = tokio::time::Instant::now() + DRAIN_GRACE;
+        let drained = loop {
+            // The timeout alone is not enough: while rows keep coming, sqlx never yields to it.
+            match tokio::time::timeout_at(deadline, stream.try_next()).await {
+                Ok(Ok(Some(_))) if tokio::time::Instant::now() < deadline => {}
+                Ok(Ok(Some(_))) | Err(_) => break false,
+                Ok(_) => break true,
+            }
+        };
+        let signalled = match cancel {
+            Some(cancel) if !drained => cancel.end_own_statement().await.unwrap_or(false),
+            _ => false,
+        };
+        if !drained {
+            while let Ok(Some(_)) = stream.try_next().await {}
+        }
+        drop(stream);
+        if signalled {
+            // The statement may have ended just before the signal, which would then end the next
+            // one: give it a harmless one to end.
+            for _ in 0..3 {
+                if sqlx::raw_sql("SELECT 1")
+                    .execute(&mut *connection)
+                    .await
+                    .is_ok()
+                {
+                    break;
+                }
+            }
+        }
+        return Ok(vec![QueryResult {
+            statement: sql.to_string(),
+            columns,
+            rows,
+            rows_affected: 0,
+            has_result_set: true,
+            last_insert_id: None,
+            truncated: true,
+        }]);
     }
     drop(stream);
 

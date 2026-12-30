@@ -17,9 +17,81 @@ struct GroupQueryJob {
     dialect: rustgrid_core::DriverDialect,
 }
 
+/// One statement of a run: its text, time, row limit and results.
+type StatementOutcome = (
+    String,
+    std::time::Duration,
+    Option<usize>,
+    Result<Vec<QueryResult>, Error>,
+);
+
+/// A query result to read again, on a session of its own.
+#[derive(Clone)]
+pub(super) struct QueryReread {
+    pub(super) connection: Arc<dyn Connection>,
+    pub(super) database: Option<String>,
+    pub(super) schema: Option<String>,
+    pub(super) sql: String,
+}
+
+impl QueryReread {
+    /// Read the result up to `max_rows`, or whole. Runs on the Tokio runtime. Raising `stop` ends
+    /// the statement on the server where the engine can.
+    pub(super) async fn run(
+        self,
+        max_rows: Option<usize>,
+        stop: Option<Arc<std::sync::atomic::AtomicBool>>,
+    ) -> Result<rustgrid_core::QueryResult, Error> {
+        let database = self.database.as_deref();
+        let Some(mut session) = self
+            .connection
+            .script_session_for(database, self.schema.as_deref())
+            .await?
+        else {
+            return self.connection.execute_query(database, &self.sql).await;
+        };
+        let handle = session.cancel_handle();
+        let read = async {
+            match max_rows {
+                Some(max_rows) => session.execute_limited(&self.sql, max_rows).await,
+                None => session.execute_many(&self.sql).await,
+            }
+        };
+        let watch = async {
+            if let (Some(stop), Some(handle)) = (stop, handle) {
+                while !stop.load(std::sync::atomic::Ordering::Relaxed) {
+                    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+                }
+                let _ = handle.cancel().await;
+            }
+            std::future::pending::<()>().await
+        };
+        let results = tokio::select! {
+            results = read => results?,
+            _ = watch => unreachable!("the watch never ends"),
+        };
+        results
+            .into_iter()
+            .find(|result| result.has_result_set)
+            .ok_or_else(|| Error::Query(t!("query.executed").to_string()))
+    }
+}
+
+/// The row limit `statement` runs with: only a plain read may be cut short and run again.
+fn statement_row_limit(
+    statement: &str,
+    dialect: rustgrid_core::DriverDialect,
+    max_rows: usize,
+) -> Option<usize> {
+    (max_rows > 0 && rustgrid_core::read_only::is_repeatable_read(statement, dialect))
+        .then_some(max_rows)
+}
+
 /// One statement's outcome on one target, before it is installed into the UI.
 struct GroupQueryOutcome {
     statement: String,
+    /// The row limit the statement ran with, if it had one.
+    limit: Option<usize>,
     elapsed: std::time::Duration,
     result: Result<Vec<rustgrid_core::QueryResult>, String>,
 }
@@ -921,6 +993,7 @@ impl AppView {
         };
         let executable = statements.join(";\n");
         let stop_on_error = self.stop_on_error;
+        let max_rows = self.max_result_rows as usize;
         let cancel = std::sync::Arc::new(RunCancel::default());
 
         if let Some(tab) = self.queries.get_mut(index) {
@@ -972,8 +1045,7 @@ impl AppView {
                     })
                     .await
             };
-            let mut outcomes: Vec<(String, std::time::Duration, Result<Vec<QueryResult>, Error>)> =
-                Vec::with_capacity(statements.len());
+            let mut outcomes: Vec<StatementOutcome> = Vec::with_capacity(statements.len());
             let mut session = super::runsql::ScriptSessionGuard {
                 runtime: runtime.clone(),
                 session: None,
@@ -988,13 +1060,13 @@ impl AppView {
                 // the first statement, instead of waiting it out for every one.
                 Ok(Err(error)) => {
                     if let Some(first) = statements.next() {
-                        outcomes.push((first, started.elapsed(), Err(error)));
+                        outcomes.push((first, started.elapsed(), None, Err(error)));
                     }
                     statements = Vec::new().into_iter();
                 }
                 Err(error) => {
                     if let Some(first) = statements.next() {
-                        outcomes.push((first, started.elapsed(), Err(Error::other(error))));
+                        outcomes.push((first, started.elapsed(), None, Err(Error::other(error))));
                     }
                     statements = Vec::new().into_iter();
                 }
@@ -1004,12 +1076,16 @@ impl AppView {
                     break;
                 }
                 let begun = std::time::Instant::now();
+                let limit = statement_row_limit(&statement, dialect, max_rows);
                 let result = if let Some(active) = session.take() {
                     let sql = statement.clone();
                     match runtime
                         .spawn(async move {
                             let mut active = active;
-                            let result = active.execute_many(&sql).await;
+                            let result = match limit {
+                                Some(limit) => active.execute_limited(&sql, limit).await,
+                                None => active.execute_many(&sql).await,
+                            };
                             (result, active)
                         })
                         .await
@@ -1038,7 +1114,7 @@ impl AppView {
                 };
                 cancel.end_statement();
                 let failed = result.is_err();
-                outcomes.push((statement, begun.elapsed(), result));
+                outcomes.push((statement, begun.elapsed(), limit, result));
                 if failed && stop_on_error {
                     break;
                 }
@@ -1047,7 +1123,7 @@ impl AppView {
             let elapsed = started.elapsed();
 
             let mut entries: Vec<RunEntry> = Vec::with_capacity(outcomes.len());
-            for (statement, statement_elapsed, result) in outcomes {
+            for (statement, statement_elapsed, limit, result) in outcomes {
                 let results = match result {
                     Ok(results) => results,
                     Err(error) => {
@@ -1121,6 +1197,11 @@ impl AppView {
                             grid_database = target_database;
                             grid_table = target_table;
                         }
+                        let limit = limit.map(|rows| QueryLimit {
+                            rows,
+                            truncated: result.truncated,
+                            schema: tab_schema.clone(),
+                        });
                         entries.push(RunEntry {
                             statement: statement.clone(),
                             elapsed: statement_elapsed,
@@ -1129,6 +1210,7 @@ impl AppView {
                                 editable,
                                 database: grid_database,
                                 table: grid_table,
+                                limit,
                             }),
                         });
                     }
@@ -1256,6 +1338,7 @@ impl AppView {
         let cancel = std::sync::Arc::new(RunCancel::default());
         let max_statements = self.max_statements_per_run as usize;
         let stop_on_error = self.stop_on_error;
+        let max_rows = self.max_result_rows as usize;
         let runtime = self.runtime.clone();
         let mut history = rustgrid_config::QueryHistoryEntry {
             at: chrono::Utc::now().timestamp_millis(),
@@ -1496,6 +1579,7 @@ impl AppView {
                     if let Some(statement) = statements.first().cloned() {
                         outcomes.push(GroupQueryOutcome {
                             statement,
+                            limit: None,
                             elapsed: target_started.elapsed(),
                             result: Err(error),
                         });
@@ -1506,12 +1590,16 @@ impl AppView {
                             break;
                         }
                         let begun = std::time::Instant::now();
+                        let limit = statement_row_limit(&statement, dialect, max_rows);
                         let result = if let Some(active) = session.take() {
                             let sql = statement.clone();
                             match runtime
                                 .spawn(async move {
                                     let mut active = active;
-                                    let result = active.execute_many(&sql).await;
+                                    let result = match limit {
+                                        Some(limit) => active.execute_limited(&sql, limit).await,
+                                        None => active.execute_many(&sql).await,
+                                    };
                                     (result, active)
                                 })
                                 .await
@@ -1539,6 +1627,7 @@ impl AppView {
                         let failed = result.is_err();
                         outcomes.push(GroupQueryOutcome {
                             statement,
+                            limit,
                             elapsed: begun.elapsed(),
                             result: result.map_err(|error| error.to_string()),
                         });
@@ -1728,6 +1817,7 @@ impl AppView {
                     for result in query_results {
                         let statement = result.statement.clone();
                         let row_count = result.rows.len();
+                        let truncated = result.truncated;
                         let has_result_set = result.has_result_set;
                         let rows_affected = result.rows_affected;
                         let grid_id = if has_result_set {
@@ -1737,6 +1827,7 @@ impl AppView {
                                 target_name.clone(),
                                 dialect,
                                 outcome.elapsed,
+                                outcome.limit,
                                 cx,
                             ))
                         } else {
@@ -1749,6 +1840,7 @@ impl AppView {
                             grid_id,
                             has_result_set,
                             row_count,
+                            truncated,
                             rows_affected,
                         });
                     }
@@ -1760,6 +1852,7 @@ impl AppView {
                     grid_id: None,
                     has_result_set: false,
                     row_count: 0,
+                    truncated: false,
                     rows_affected: 0,
                 }),
             }
@@ -1813,6 +1906,7 @@ impl AppView {
         connection_name: String,
         dialect: rustgrid_core::DriverDialect,
         elapsed: std::time::Duration,
+        limit: Option<usize>,
         cx: &mut Context<'_, Self>,
     ) -> u64 {
         let id = self.next_grid_id;
@@ -1867,6 +1961,11 @@ impl AppView {
             filter_open: false,
             filter_draft: Vec::new(),
             elapsed: Some(elapsed),
+            limit: limit.map(|rows| QueryLimit {
+                rows,
+                truncated: result.truncated,
+                schema: None,
+            }),
         };
         let app = cx.weak_entity();
         let runtime = self.runtime.clone();
@@ -2065,6 +2164,7 @@ impl AppView {
                                 error: Some(error),
                                 has_result_set: false,
                                 row_count: 0,
+                                truncated: false,
                                 rows_affected: 0,
                             });
                             result_grids.push(None);
@@ -2076,6 +2176,7 @@ impl AppView {
                         editable,
                         database,
                         table,
+                        limit,
                     } = plan;
                     let summary = QueryResultSummary {
                         statement,
@@ -2083,6 +2184,7 @@ impl AppView {
                         error: None,
                         has_result_set: result.has_result_set,
                         row_count: result.rows.len(),
+                        truncated: result.truncated,
                         rows_affected: result.rows_affected,
                     };
                     if result.has_result_set {
@@ -2139,6 +2241,7 @@ impl AppView {
                             filter_open: false,
                             filter_draft: Vec::new(),
                             elapsed: Some(elapsed),
+                            limit,
                         };
                         let app = cx.weak_entity();
                         let runtime = self.runtime.clone();
@@ -4295,6 +4398,73 @@ mod tests {
             assert!(app.queries[0].result_error.is_none());
             assert_eq!(app.queries[0].results[0].row_count, 1);
         });
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[gpui_kit::test]
+    fn a_long_result_stops_at_the_row_limit_and_loads_more(cx: &mut gpui::TestAppContext) {
+        let (app, root) = app_with_sqlite(cx);
+        app.update(cx, |app, _| app.max_result_rows = 10);
+        let shown = |app: &AppView, cx: &App| {
+            let state = &app.grids[0].read(cx).state;
+            let truncated = state.limit.as_ref().is_some_and(|limit| limit.truncated);
+            (state.loading, state.rows.len(), truncated)
+        };
+        run_sql(
+            &app,
+            "CREATE TABLE n AS WITH RECURSIVE r(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM r \
+             WHERE i < 35) SELECT i FROM r; SELECT i FROM n ORDER BY i",
+            cx,
+        );
+        wait_for(&app, cx, |app, _| !app.queries[0].running);
+        app.read_with(cx, |app, cx| {
+            assert_eq!(shown(app, cx), (false, 10, true));
+            assert!(app.queries[0].results[1].truncated);
+        });
+
+        for expected in [(false, 20, true), (false, 35, false)] {
+            app.update(cx, |app, cx| {
+                app.grids[0].update(cx, |grid, cx| grid.load_more_rows(cx));
+            });
+            wait_for(&app, cx, |app, cx| shown(app, cx) == expected);
+        }
+
+        // A write that returns rows is never cut short.
+        run_sql(&app, "INSERT INTO n SELECT i + 100 FROM n RETURNING i", cx);
+        wait_for(&app, cx, |app, _| !app.queries[0].running);
+        app.read_with(cx, |app, cx| {
+            assert_eq!(shown(app, cx), (false, 35, false));
+            assert!(app.grids[0].read(cx).state.limit.is_none());
+        });
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[gpui_kit::test]
+    fn exporting_a_limited_result_writes_every_row(cx: &mut gpui::TestAppContext) {
+        let (app, root) = app_with_sqlite(cx);
+        app.update(cx, |app, _| app.max_result_rows = 10);
+        run_sql(
+            &app,
+            "CREATE TABLE n AS WITH RECURSIVE r(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM r \
+             WHERE i < 35) SELECT i FROM r; SELECT i FROM n ORDER BY i",
+            cx,
+        );
+        wait_for(&app, cx, |app, _| !app.queries[0].running);
+        let path = root.join("rows.csv");
+        app.update(cx, |app, cx| {
+            app.open_query_export_choice(0, cx);
+            let wizard = app.export_wizard.as_mut().expect("the export wizard");
+            wizard.format = ExportFormat::Csv;
+            wizard.tables[0].path = path.to_string_lossy().into_owned();
+            app.export_start(cx);
+        });
+        wait_for(&app, cx, |app, _| {
+            app.export_wizard
+                .as_ref()
+                .is_some_and(|wizard| wizard.elapsed.is_some())
+        });
+        let written = std::fs::read_to_string(&path).expect("the exported file");
+        assert_eq!(written.lines().count(), 36, "a header and every row");
         let _ = std::fs::remove_dir_all(root);
     }
 }

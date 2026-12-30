@@ -125,3 +125,82 @@ async fn a_stale_handle_never_stops_a_later_query() {
     let results = task.await.expect("join").expect("the later query finishes");
     assert_eq!(results[0].rows.len(), 1);
 }
+
+/// More rows than the server can send while the driver still reads on past the limit.
+const HUGE: &str =
+    "SELECT /* huge_read */ i, repeat('x', 500) FROM generate_series(1, 100000000) AS t(i)";
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires a live server"]
+async fn a_row_limit_ends_the_statement_and_keeps_the_session() {
+    let connection = connect().await;
+    let observer = connect().await;
+    let mut session = connection
+        .script_session(Some(&database()))
+        .await
+        .expect("open a session")
+        .expect("a pinned session");
+    session
+        .execute_many("SET rustgrid.kept = '42'")
+        .await
+        .expect("session state");
+    for _ in 0..3 {
+        let begun = std::time::Instant::now();
+        let results = session.execute_limited(HUGE, 1000).await.expect("read");
+        assert!(begun.elapsed() < Duration::from_secs(10));
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].rows.len(), 1000);
+        assert!(results[0].truncated);
+        assert_eq!(running(observer.as_ref(), "huge_read").await, 0);
+    }
+    let kept = session
+        .execute_many("SELECT current_setting('rustgrid.kept')")
+        .await
+        .expect("same session");
+    assert_eq!(kept[0].rows[0][0].as_edit_value().as_deref(), Some("42"));
+
+    // Exactly at the limit, and below it, nothing was left out.
+    for (limit, rows) in [(3, 3), (10, 3), (2, 2)] {
+        let results = session
+            .execute_limited("SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3", limit)
+            .await
+            .expect("read");
+        assert_eq!(results[0].rows.len(), rows);
+        assert_eq!(results[0].truncated, limit < 3);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires a live server"]
+async fn a_row_limit_does_not_abort_the_users_transaction() {
+    let connection = connect().await;
+    let mut session = connection
+        .script_session(Some(&database()))
+        .await
+        .expect("open a session")
+        .expect("a pinned session");
+    session
+        .execute_many("CREATE TEMP TABLE kept (id int)")
+        .await
+        .expect("create");
+    session.execute_many("BEGIN").await.expect("begin");
+    session
+        .execute_many("INSERT INTO kept VALUES (1)")
+        .await
+        .expect("insert");
+    // Slow enough to outlast the grace period, small enough to be read to its end.
+    let results = session
+        .execute_limited(
+            "SELECT i, repeat('x', 500) FROM generate_series(1, 1500000) AS t(i)",
+            1000,
+        )
+        .await
+        .expect("read");
+    assert_eq!(results[0].rows.len(), 1000);
+    session.execute_many("COMMIT").await.expect("commit");
+    let kept = session
+        .execute_many("SELECT count(*) FROM kept")
+        .await
+        .expect("count");
+    assert_eq!(kept[0].rows[0][0].as_edit_value().as_deref(), Some("1"));
+}

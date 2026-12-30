@@ -9,6 +9,15 @@ use std::rc::Rc;
 
 use super::*;
 
+/// "N rows", or "first N rows" when the result has more.
+pub(super) fn result_rows_text(count: usize, truncated: bool) -> String {
+    if truncated {
+        t!("grid.first_rows", count = count).to_string()
+    } else {
+        t!("query.result_rows", count = count).to_string()
+    }
+}
+
 impl AppView {
     /// Ensure a [`ui::SqlEditor`] exists for the query at `index`, scoped to its connection and
     /// database, and return it.
@@ -703,7 +712,7 @@ fn batch_info_text(
                 push_line(&mut out, &mut spans, &format!("> {error}"), InfoSpan::Error);
             } else {
                 let outcome = if result.has_result_set {
-                    t!("query.result_rows", count = result.row_count).to_string()
+                    result_rows_text(result.row_count, result.truncated)
                 } else if result.rows_affected > 0 {
                     t!("query.rows_affected", count = result.rows_affected).to_string()
                 } else {
@@ -810,7 +819,7 @@ fn query_info_text(
             }
             None => {
                 let outcome = if result.has_result_set {
-                    t!("query.result_rows", count = result.row_count).to_string()
+                    result_rows_text(result.row_count, result.truncated)
                 } else if result.rows_affected > 0 {
                     t!("query.rows_affected", count = result.rows_affected).to_string()
                 } else {

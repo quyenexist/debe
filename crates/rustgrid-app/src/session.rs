@@ -678,6 +678,8 @@ pub struct BatchResult {
     pub grid_id: Option<u64>,
     pub has_result_set: bool,
     pub row_count: usize,
+    /// Whether the result has more rows than `row_count`.
+    pub truncated: bool,
     pub rows_affected: u64,
 }
 
@@ -952,6 +954,26 @@ pub struct QueryResultPlan {
     pub database: String,
     /// The single table inferred from the statement, empty when it is not editable.
     pub table: String,
+    /// The row limit the statement ran with, if it had one.
+    pub limit: Option<QueryLimit>,
+}
+
+/// The row limit of a query result whose statement is safe to run again for more rows.
+#[derive(Clone)]
+pub struct QueryLimit {
+    /// The most rows the grid asks for.
+    pub rows: usize,
+    /// Whether the statement had more rows than that.
+    pub truncated: bool,
+    /// The schema the statement resolves unqualified names in.
+    pub schema: Option<String>,
+}
+
+impl QueryLimit {
+    /// The limit after 加载更多. It doubles because every load reads the result from its start.
+    pub fn next_rows(&self) -> usize {
+        self.rows.saturating_mul(2)
+    }
 }
 
 /// A cheap snapshot of one executed statement, enough for the 信息 tab. Kept separate from
@@ -966,6 +988,8 @@ pub struct QueryResultSummary {
     pub error: Option<String>,
     pub has_result_set: bool,
     pub row_count: usize,
+    /// Whether the result has more rows than `row_count`.
+    pub truncated: bool,
     pub rows_affected: u64,
 }
 
@@ -1345,6 +1369,8 @@ pub struct GridState {
     /// Wall-clock execution time of the statement that produced the rows currently on screen
     /// (a query result, or the table page's `fetch_page`), shown beside the pager.
     pub elapsed: Option<std::time::Duration>,
+    /// The row limit of a query result, if it was read with one.
+    pub limit: Option<QueryLimit>,
 }
 
 pub fn compute_column_widths(columns: &[ColumnInfo], rows: &[Vec<CellValue>]) -> Vec<f32> {
@@ -1961,6 +1987,7 @@ mod tests {
             grid_id: Some(7),
             has_result_set: true,
             row_count: 1,
+            truncated: false,
             rows_affected: 0,
         });
         tab.batch = Some(BatchQuery {

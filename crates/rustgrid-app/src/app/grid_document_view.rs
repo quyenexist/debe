@@ -1998,6 +1998,7 @@ mod tests {
             filter_open: false,
             filter_draft: Vec::new(),
             elapsed: None,
+            limit: None,
         };
         let grid = cx.update(|cx| {
             let grid = cx.new(|cx| {

@@ -276,6 +276,7 @@ impl GridView {
             name: table.clone(),
             columns: self.state.all_columns.clone(),
             rows: self.state.rows.clone(),
+            rest: None,
         };
         let Some(app) = self.app.upgrade() else {
             return;
@@ -2207,7 +2208,14 @@ impl GridView {
             .saturating_add(self.state.rows.len() as u64);
         // Some drivers do not report a total row count; then the "N total" half is omitted rather
         // than shown as a misleading 0.
+        let truncated = self
+            .state
+            .limit
+            .as_ref()
+            .is_some_and(|limit| limit.truncated);
         let info = match self.state.total_rows {
+            // The rest of the result was not read, so its size is unknown.
+            _ if truncated => t!("grid.first_rows", count = self.state.rows.len()).to_string(),
             Some(total) => t!(
                 "grid.page_info",
                 end = end,
@@ -2296,7 +2304,20 @@ impl GridView {
                         (self.state.loading || self.busy.is_some()) && !self.state.show_toolbar,
                         |right| right.child(self.render_loading_spinner()),
                     )
-                    .child(info),
+                    .child(info)
+                    .when(truncated && !self.state.loading, |right| {
+                        right.child(
+                            div()
+                                .id("grid-load-more")
+                                .text_color(rgb(theme.primary))
+                                .underline()
+                                .cursor_pointer()
+                                .child(t!("grid.load_more").to_string())
+                                .on_click(cx.listener(|this, _event, _window, cx| {
+                                    this.load_more_rows(cx);
+                                })),
+                        )
+                    }),
             )
     }
 

@@ -838,7 +838,30 @@ impl GridView {
         scroll.base_handle.set_offset(Point::default());
     }
 
+    pub(super) fn load_more_rows(&mut self, cx: &mut Context<'_, Self>) {
+        if self.state.loading || self.guard_pending(GridNav::LoadMore, cx) {
+            return;
+        }
+        self.load_more_rows_now(cx);
+    }
+
+    fn load_more_rows_now(&mut self, cx: &mut Context<'_, Self>) {
+        let rows = self.state.limit.as_ref().map(QueryLimit::next_rows);
+        self.reload_query_rows(false, rows, cx);
+    }
+
     fn reload_query(&mut self, reset_scroll: bool, cx: &mut Context<'_, Self>) {
+        self.reload_query_rows(reset_scroll, None, cx);
+    }
+
+    /// Run the grid's statement again and replace its rows, up to the grid's row limit or, for
+    /// 加载更多, the larger `more`. A failure to load more keeps the rows that are there.
+    fn reload_query_rows(
+        &mut self,
+        reset_scroll: bool,
+        more: Option<usize>,
+        cx: &mut Context<'_, Self>,
+    ) {
         let Some(sql) = self.state.sql.clone() else {
             return;
         };
@@ -846,6 +869,8 @@ impl GridView {
         let database = self.state.database.clone();
         let table = self.state.table.clone();
         let editable = self.state.editable;
+        let limit = self.state.limit.clone();
+        let max_rows = more.or(limit.as_ref().map(|limit| limit.rows));
         self.state.loading = true;
         self.state.error = None;
         if reset_scroll {
@@ -874,9 +899,22 @@ impl GridView {
             let query_connection = connection.clone();
             let result = match runtime
                 .spawn(async move {
-                    query_connection
-                        .execute_query(query_database.as_deref(), &sql)
-                        .await
+                    match limit {
+                        Some(limit) => {
+                            let reread = QueryReread {
+                                connection: query_connection,
+                                database: query_database,
+                                schema: limit.schema,
+                                sql,
+                            };
+                            reread.run(max_rows, None).await
+                        }
+                        None => {
+                            query_connection
+                                .execute_query(query_database.as_deref(), &sql)
+                                .await
+                        }
+                    }
                 })
                 .await
             {
@@ -926,6 +964,10 @@ impl GridView {
                                 }
                             }
                         }
+                        if let (Some(limit), Some(max_rows)) = (&mut grid.state.limit, max_rows) {
+                            limit.rows = max_rows;
+                            limit.truncated = query_result.truncated;
+                        }
                         let total = query_result.rows.len() as u64;
                         // A query grid has no table to key a field layout on, so it always shows
                         // every column in the statement's own order.
@@ -961,6 +1003,9 @@ impl GridView {
                                 cx,
                             );
                         }
+                    }
+                    Err(error) if more.is_some() => {
+                        grid.show_refresh_toast(ToastKind::Error, error.to_string(), cx);
                     }
                     Err(error) => grid.state.error = Some(error.to_string()),
                 }
@@ -2615,6 +2660,7 @@ impl GridView {
             }
             GridNav::Filter => self.filter_apply_now(cx),
             GridNav::Refresh => self.refresh_now(cx),
+            GridNav::LoadMore => self.load_more_rows_now(cx),
             GridNav::PageSize(size) => self.page_size_apply_now(size, cx),
         }
     }
