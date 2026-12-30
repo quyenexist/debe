@@ -2529,6 +2529,7 @@ impl AppView {
             filter_open: false,
             filter_draft: Vec::new(),
             elapsed: None,
+            limit: None,
         };
         let app = cx.weak_entity();
         let runtime = self.runtime.clone();

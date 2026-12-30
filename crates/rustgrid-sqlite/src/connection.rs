@@ -4,6 +4,7 @@ use std::sync::Arc;
 use crate::cancel::SqliteCancel;
 use crate::transaction::SqliteGridTransaction;
 use async_trait::async_trait;
+use futures_util::TryStreamExt;
 use rustgrid_core::{
     BackupObjectKind, CellValue, ColumnDef, ColumnInfo, Connection, DatabaseInfo, DatabaseOptions,
     DriverId, Error, FilterCondition, FilterConjunction, FilterNode, FilterOperator, ForeignKeyDef,
@@ -173,6 +174,14 @@ impl ScriptSession for SqliteScriptSession {
     async fn execute(&mut self, sql: &str) -> Result<QueryResult> {
         let cancel = self.cancel.clone();
         cancel.watch(execute_one(&mut self.connection, sql)).await
+    }
+
+    async fn execute_limited(&mut self, sql: &str, max_rows: usize) -> Result<Vec<QueryResult>> {
+        let cancel = self.cancel.clone();
+        let result = cancel
+            .watch(execute_limited(&mut self.connection, sql, max_rows))
+            .await?;
+        Ok(vec![result])
     }
 
     fn cancel_handle(&self) -> Option<Arc<dyn QueryCancel>> {
@@ -531,6 +540,7 @@ impl Connection for SqliteConnection {
             rows_affected,
             has_result_set: false,
             last_insert_id,
+            truncated: false,
         }))
     }
 
@@ -1219,6 +1229,7 @@ fn empty_result(statement: String) -> QueryResult {
         rows_affected: 0,
         has_result_set: false,
         last_insert_id: None,
+        truncated: false,
     }
 }
 
@@ -1241,11 +1252,28 @@ fn key_clause(keys: &[(String, Option<String>)]) -> String {
 /// Run one statement (already split from a script) on a pinned connection and decode its single
 /// result.
 async fn execute_one(connection: &mut sqlx::SqliteConnection, sql: &str) -> Result<QueryResult> {
+    execute_limited(connection, sql, usize::MAX).await
+}
+
+/// [`execute_one`], reading at most `max_rows` rows of a result set. Dropping the stream resets the
+/// statement, so SQLite does no further work for it.
+async fn execute_limited(
+    connection: &mut sqlx::SqliteConnection,
+    sql: &str,
+    max_rows: usize,
+) -> Result<QueryResult> {
     if returns_result_set(sql) {
-        let rows = sqlx::query(AssertSqlSafe(sql.to_string()))
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(map_query_error)?;
+        let mut rows = Vec::new();
+        let mut truncated = false;
+        let mut stream = sqlx::query(AssertSqlSafe(sql.to_string())).fetch(&mut *connection);
+        while let Some(row) = stream.try_next().await.map_err(map_query_error)? {
+            if rows.len() >= max_rows {
+                truncated = true;
+                break;
+            }
+            rows.push(row);
+        }
+        drop(stream);
 
         let columns = match rows.first() {
             Some(first) => columns_from_row(first),
@@ -1268,6 +1296,7 @@ async fn execute_one(connection: &mut sqlx::SqliteConnection, sql: &str) -> Resu
             rows_affected: 0,
             has_result_set: true,
             last_insert_id: None,
+            truncated,
         })
     } else {
         let result = sqlx::query(AssertSqlSafe(sql.to_string()))
@@ -1281,6 +1310,7 @@ async fn execute_one(connection: &mut sqlx::SqliteConnection, sql: &str) -> Resu
             rows_affected: result.rows_affected(),
             has_result_set: false,
             last_insert_id: Some(result.last_insert_rowid() as u64).filter(|id| *id != 0),
+            truncated: false,
         })
     }
 }

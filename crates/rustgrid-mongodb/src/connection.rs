@@ -475,6 +475,7 @@ impl MongoConnection {
                     rows_affected: 0,
                     has_result_set: true,
                     last_insert_id: None,
+                    truncated: false,
                 })
             }
             "distinct" => {
@@ -501,6 +502,7 @@ impl MongoConnection {
                     rows_affected: 0,
                     has_result_set: true,
                     last_insert_id: None,
+                    truncated: false,
                 })
             }
             "listCollections" => {
@@ -532,6 +534,7 @@ impl MongoConnection {
                     rows_affected: 0,
                     has_result_set: true,
                     last_insert_id: None,
+                    truncated: false,
                 })
             }
             _ => {
@@ -582,6 +585,7 @@ impl MongoConnection {
                         rows_affected: affected,
                         has_result_set: false,
                         last_insert_id: None,
+                        truncated: false,
                     });
                 }
                 let columns = columns_for_documents(std::slice::from_ref(&reply));
@@ -593,6 +597,7 @@ impl MongoConnection {
                     rows_affected: affected,
                     has_result_set: true,
                     last_insert_id: None,
+                    truncated: false,
                 })
             }
         }
@@ -1586,6 +1591,7 @@ fn result_from_documents(statement: &str, documents: &[Document]) -> QueryResult
         rows_affected: 0,
         has_result_set: true,
         last_insert_id: None,
+        truncated: false,
     }
 }
 

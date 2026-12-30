@@ -17,6 +17,11 @@ const CANCEL: &str = "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
      WHERE pid = $1 AND backend_start::text = $2 AND state = 'active' \
      AND query <> '' AND left($3, length(query)) = query";
 
+/// [`CANCEL`], unless the statement runs inside the user's transaction, which a cancel would abort.
+const CANCEL_OUTSIDE_TRANSACTION: &str = "SELECT pg_cancel_backend(pid) FROM pg_stat_activity \
+     WHERE pid = $1 AND backend_start::text = $2 AND state = 'active' \
+     AND query <> '' AND left($3, length(query)) = query AND xact_start = query_start";
+
 pub(crate) struct PostgresCancel {
     state: CancelState,
     options: Arc<PgConnectOptions>,
@@ -72,12 +77,39 @@ impl PostgresCancel {
         result
     }
 
-    async fn signal(&self) -> Result<CancelOutcome> {
+    /// A connection to signal from. It is not a pooled one: the pool may have none left while
+    /// queries run.
+    async fn control(&self) -> Result<PgConnection> {
+        PgConnection::connect_with(&self.options)
+            .await
+            .map_err(map_query_error)
+    }
+
+    /// Whether the session was signalled.
+    async fn send(&self, control: &mut PgConnection, sql: &'static str) -> Result<bool> {
         let statement = self.statement().clone();
-        // A connection of its own: the pool may have none left while queries run.
-        let mut control = PgConnection::connect_with(&self.options)
+        let signalled = sqlx::query(sql)
+            .bind(self.pid)
+            .bind(&self.started)
+            .bind(statement)
+            .fetch_optional(control)
             .await
             .map_err(map_query_error)?;
+        Ok(signalled.is_some())
+    }
+
+    /// End the statement whose remaining rows the session itself no longer wants. `true` when it
+    /// was signalled: the caller must then absorb a signal that came too late, before the session
+    /// runs anything else.
+    pub(crate) async fn end_own_statement(&self) -> Result<bool> {
+        let mut control = self.control().await?;
+        let signalled = self.send(&mut control, CANCEL_OUTSIDE_TRANSACTION).await?;
+        let _ = control.close().await;
+        Ok(signalled)
+    }
+
+    async fn signal(&self) -> Result<CancelOutcome> {
+        let mut control = self.control().await?;
         loop {
             // The statement may have ended while connecting. A signal that comes just too late can
             // only reach this session, which is closed after a cancel.
@@ -85,13 +117,7 @@ impl PostgresCancel {
                 let _ = control.close().await;
                 return Ok(outcome);
             }
-            sqlx::query(CANCEL)
-                .bind(self.pid)
-                .bind(&self.started)
-                .bind(&statement)
-                .execute(&mut control)
-                .await
-                .map_err(map_query_error)?;
+            self.send(&mut control, CANCEL).await?;
             // Repeated because the statement may not have arrived at the server yet.
             for _ in 0..10 {
                 if self.state.outcome().is_some() {

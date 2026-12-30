@@ -347,6 +347,14 @@ pub trait ScriptSession: Send {
         Ok(vec![self.execute(sql).await?])
     }
 
+    /// Run one read and stop reading once it returned `max_rows` rows; the result then says it was
+    /// [truncated](QueryResult::truncated). The statement is sent as written. Only for statements
+    /// that [`is_repeatable_read`](crate::read_only::is_repeatable_read) accepts: anything else
+    /// must run to its end. The default reads every row, for engines that cannot stop midway.
+    async fn execute_limited(&mut self, sql: &str, _max_rows: usize) -> Result<Vec<QueryResult>> {
+        self.execute_many(sql).await
+    }
+
     /// The handle that stops this session's running statement on the server, usable while
     /// [`Self::execute`] is in flight. `None` when the engine or this server cannot do that: a
     /// stopped statement may then keep running there.

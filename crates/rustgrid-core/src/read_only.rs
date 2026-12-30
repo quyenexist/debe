@@ -13,8 +13,12 @@
 //! protection is a read-only database account.
 
 use sqlparser::ast::{Cte, Query, Select, SetExpr, Statement};
-use sqlparser::dialect::{Dialect, GenericDialect, MsSqlDialect, OracleDialect};
+use sqlparser::dialect::{
+    Dialect, GenericDialect, MsSqlDialect, MySqlDialect, OracleDialect, PostgreSqlDialect,
+    SQLiteDialect,
+};
 use sqlparser::parser::Parser;
+use sqlparser::tokenizer::{Token, Tokenizer};
 
 use crate::DriverDialect;
 
@@ -40,11 +44,112 @@ pub fn sql_is_read_only(sql: &str, dialect: DriverDialect) -> bool {
     !statements.is_empty() && statements.iter().all(statement_is_read_only)
 }
 
+/// Whether `sql` is one query that may be stopped before its last row and run again: it writes
+/// and locks nothing, and calls only built-in functions known to have no side effects. A `SELECT`
+/// that calls a stored function may write, so it is refused, like anything unknown.
+pub fn is_repeatable_read(sql: &str, dialect: DriverDialect) -> bool {
+    // MySQL executes the contents of `/*! ... */`, which the parser skips as a comment.
+    if sql.contains("/*!") || sql.contains("/*M!") {
+        return false;
+    }
+    let dialect = dialect_for(dialect);
+    let Ok(statements) = Parser::parse_sql(dialect.as_ref(), sql) else {
+        return false;
+    };
+    let [Statement::Query(query)] = statements.as_slice() else {
+        return false;
+    };
+    if !query_is_read_only(query) {
+        return false;
+    }
+    let Ok(tokens) = Tokenizer::new(dialect.as_ref(), sql).tokenize() else {
+        return false;
+    };
+    let tokens: Vec<&Token> = tokens
+        .iter()
+        .filter(|token| !matches!(token, Token::Whitespace(_)))
+        .collect();
+    // `WITH name(columns) AS (...)` looks like a call.
+    let is_cte = |name: &str| {
+        query.with.as_ref().is_some_and(|with| {
+            with.cte_tables
+                .iter()
+                .any(|cte| cte.alias.name.value.eq_ignore_ascii_case(name))
+        })
+    };
+    tokens.iter().enumerate().all(|(index, token)| match token {
+        // MySQL's `@a := @a + 1` changes the session.
+        Token::Assignment => false,
+        Token::Word(word) => {
+            let name = word.value.to_ascii_uppercase();
+            if word.quote_style.is_none()
+                && matches!(name.as_str(), "INTO" | "LOCK" | "SQL_CALC_FOUND_ROWS")
+            {
+                return false;
+            }
+            if !matches!(tokens.get(index + 1), Some(Token::LParen)) || is_cte(&word.value) {
+                return true;
+            }
+            word.quote_style.is_none()
+                && !(index > 0 && matches!(tokens[index - 1], Token::Period))
+                && PURE_CALLS
+                    .iter()
+                    .any(|list| list.split_ascii_whitespace().any(|known| known == name))
+        }
+        _ => true,
+    })
+}
+
+/// Words that may stand before `(` in a repeatable read: keywords, types, and the engines' common
+/// functions without side effects.
+const PURE_CALLS: [&str; 5] = [
+    "ALL AND ANY ARRAY AS BETWEEN BY CASE CUBE DISTINCT ELSE EXCEPT EXISTS FILTER FROM GROUPS \
+     HAVING IN INDEX INTERSECT INTERVAL IS JOIN KEY LATERAL LIKE LIMIT MATERIALIZED NOT OFFSET ON \
+     OR OVER PARTITION ROLLUP ROW ROWS SELECT SETS SOME THEN TOP UNION USING VALUES WHEN WHERE \
+     WITHIN GROUP",
+    "BIGINT BINARY BIT CHAR CHARACTER DATETIME DATETIME2 DECIMAL DOUBLE FLOAT INT INTEGER NCHAR \
+     NUMBER NUMERIC NVARCHAR REAL SIGNED TEXT TIME TIMESTAMP TIMESTAMPTZ UNSIGNED VARBINARY \
+     VARCHAR VARCHAR2 VARYING",
+    "ABS ACOS ANY_VALUE ARRAY_AGG ARRAY_LENGTH ARRAY_TO_STRING ASCII ASIN ATAN ATAN2 AVG BIN \
+     BIT_AND BIT_COUNT BIT_LENGTH BIT_OR BIT_XOR BOOL_AND BOOL_OR BTRIM CARDINALITY CAST CEIL \
+     CEILING CHAR_LENGTH CHARACTER_LENGTH CHR COALESCE CONCAT CONCAT_WS CONV CONVERT COS COT \
+     COUNT CRC32 CUME_DIST DEGREES DENSE_RANK DIV ELT EVERY EXP FIELD FIND_IN_SET FIRST_VALUE \
+     FORMAT FROM_BASE64 GENERATE_SERIES GLOB GREATEST GROUPING GROUP_CONCAT HEX IF IFNULL IIF \
+     INITCAP INSTR ISNULL LAG LAST_VALUE LCASE LEAD LEAST LEFT LENGTH LN LOCATE LOG LOG10 LOG2 \
+     LOWER LPAD LTRIM MAX MD5 MID MIN MOD NTH_VALUE NTILE NULLIF NVL OCTET_LENGTH ORD OVERLAY \
+     PERCENTILE_CONT PERCENTILE_DISC PERCENT_RANK PI POSITION POW POWER PRINTF QUOTE \
+     QUOTE_IDENT QUOTE_LITERAL RADIANS RANK REGEXP_INSTR REGEXP_LIKE REGEXP_MATCHES \
+     REGEXP_REPLACE REGEXP_SUBSTR REPEAT REPLACE REVERSE RIGHT ROUND ROW_NUMBER RPAD RTRIM SHA1 \
+     SHA2 SIGN SIN SOUNDEX SPACE SPLIT_PART SQRT STDDEV STDDEV_POP STDDEV_SAMP STRCMP STRING_AGG \
+     STRING_TO_ARRAY STRPOS SUBSTR SUBSTRING SUBSTRING_INDEX SUM TAN TO_BASE64 TO_HEX TOTAL \
+     TRANSLATE TRIM TRUNC TRUNCATE TYPEOF UCASE UNHEX UNICODE UNNEST UPPER VARIANCE VAR_POP \
+     VAR_SAMP",
+    "ADDDATE ADDTIME AGE CONVERT_TZ CURDATE CURRENT_DATE CURRENT_TIME CURRENT_TIMESTAMP CURTIME \
+     DATE DATEDIFF DATE_ADD DATE_FORMAT DATE_PART DATE_SUB DATE_TRUNC DAY DAYNAME DAYOFMONTH \
+     DAYOFWEEK DAYOFYEAR EXTRACT FROM_DAYS FROM_UNIXTIME HOUR JULIANDAY LAST_DAY LOCALTIME \
+     LOCALTIMESTAMP MAKEDATE MAKE_DATE MICROSECOND MINUTE MONTH MONTHNAME NOW PERIOD_DIFF \
+     QUARTER SECOND SEC_TO_TIME STRFTIME STR_TO_DATE SUBDATE SUBTIME SYSDATE TIMEDIFF \
+     TIMESTAMPDIFF TIMESTAMPADD TIME_FORMAT TIME_TO_SEC TO_CHAR TO_DATE TO_DAYS TO_NUMBER \
+     TO_TIMESTAMP UNIXEPOCH UNIX_TIMESTAMP UTC_DATE UTC_TIME UTC_TIMESTAMP WEEK WEEKDAY \
+     WEEKOFYEAR YEAR YEARWEEK",
+    "CONNECTION_ID CURRENT_DATABASE CURRENT_SCHEMA CURRENT_USER DATABASE JSONB_AGG \
+     JSONB_ARRAY_ELEMENTS JSONB_ARRAY_LENGTH JSONB_BUILD_OBJECT JSONB_EACH JSONB_EXTRACT_PATH \
+     JSONB_EXTRACT_PATH_TEXT JSONB_OBJECT_AGG JSONB_PRETTY JSONB_TYPEOF JSON_AGG JSON_ARRAY \
+     JSON_ARRAYAGG JSON_ARRAY_ELEMENTS JSON_ARRAY_LENGTH JSON_BUILD_OBJECT JSON_CONTAINS \
+     JSON_EACH JSON_EXTRACT JSON_GROUP_ARRAY JSON_GROUP_OBJECT JSON_KEYS JSON_LENGTH JSON_OBJECT \
+     JSON_OBJECTAGG JSON_OBJECT_AGG JSON_PRETTY JSON_TREE JSON_TYPE JSON_UNQUOTE JSON_VALID \
+     JSON_VALUE PG_BACKEND_PID ROW_TO_JSON SCHEMA ST_ASGEOJSON ST_ASTEXT ST_DISTANCE ST_SRID \
+     ST_X ST_Y TO_JSON TO_JSONB USER UUID_TO_BIN BIN_TO_UUID VERSION",
+];
+
 /// The `sqlparser` dialect used for the read-only check.
 fn dialect_for(dialect: DriverDialect) -> Box<dyn Dialect> {
     match dialect {
         DriverDialect::Oracle => Box::new(OracleDialect {}),
         DriverDialect::SqlServer => Box::new(MsSqlDialect {}),
+        DriverDialect::Mysql => Box::new(MySqlDialect {}),
+        DriverDialect::Postgres => Box::new(PostgreSqlDialect {}),
+        DriverDialect::Sqlite => Box::new(SQLiteDialect {}),
         _ => Box::new(GenericDialect {}),
     }
 }
@@ -151,6 +256,58 @@ mod tests {
 
     fn sqlserver(sql: &str) -> bool {
         sql_is_read_only(sql, DriverDialect::SqlServer)
+    }
+
+    #[test]
+    fn repeatable_reads_are_plain_queries() {
+        for sql in [
+            "SELECT * FROM users",
+            "SELECT * FROM users ORDER BY id LIMIT 500000;",
+            "-- every order\nSELECT count(*), lower(name) FROM orders o JOIN users u ON (o.uid = u.id) \
+             WHERE o.id IN (1, 2) GROUP BY name",
+            "WITH n(i) AS (SELECT 1 UNION ALL SELECT 2) SELECT i FROM n",
+            "SELECT CAST(total AS DECIMAL(10, 2)) FROM orders",
+        ] {
+            for dialect in [
+                DriverDialect::Mysql,
+                DriverDialect::Postgres,
+                DriverDialect::Sqlite,
+            ] {
+                assert!(is_repeatable_read(sql, dialect), "{dialect:?}: {sql}");
+            }
+        }
+    }
+
+    #[test]
+    fn statements_that_may_write_are_not_repeatable() {
+        for sql in [
+            "",
+            "INSERT INTO t VALUES (1)",
+            "INSERT INTO t VALUES (1) RETURNING id",
+            "UPDATE t SET a = 1",
+            "DELETE FROM t RETURNING *",
+            "WITH gone AS (DELETE FROM t RETURNING *) SELECT * FROM gone",
+            "SELECT * FROM t FOR UPDATE",
+            "SELECT * INTO copy FROM t",
+            "SELECT nextval('seq')",
+            "SELECT archive_order(id) FROM orders",
+            "SELECT app.archive_order(id) FROM orders",
+            "SELECT \"count\"(id) FROM orders",
+            "SELECT 1; SELECT 2",
+            "EXPLAIN ANALYZE SELECT 1",
+            "CALL report()",
+        ] {
+            assert!(!is_repeatable_read(sql, DriverDialect::Postgres), "{sql}");
+        }
+        for sql in [
+            "SELECT * FROM t INTO OUTFILE '/tmp/x'",
+            "SELECT /*! SQL_NO_CACHE */ * FROM t",
+            "SELECT @n := @n + 1 FROM t",
+            "SELECT * FROM t LOCK IN SHARE MODE",
+            "SELECT GET_LOCK('a', 1)",
+        ] {
+            assert!(!is_repeatable_read(sql, DriverDialect::Mysql), "{sql}");
+        }
     }
 
     #[test]

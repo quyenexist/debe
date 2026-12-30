@@ -8376,6 +8376,7 @@ version = "0.1.32"
 dependencies = [
  "async-trait",
  "encoding_rs",
+ "futures-util",
  "rustgrid-core",
  "sqlx",
  "tokio",

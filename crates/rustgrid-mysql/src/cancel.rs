@@ -57,8 +57,9 @@ impl MySqlCancel {
         result
     }
 
-    async fn kill(&self) -> Result<CancelOutcome> {
-        // A connection of its own: the pool may have none left while queries run.
+    /// A connection to the session's server to kill from, or `None` when another server answers.
+    /// It is not a pooled one: the pool may have none left while queries run.
+    async fn control(&self) -> Result<Option<MySqlConnection>> {
         let mut control = MySqlConnection::connect_with(&self.options)
             .await
             .map_err(map_query_error)?;
@@ -69,8 +70,33 @@ impl MySqlCancel {
             .map_err(map_query_error)?;
         if server != self.server {
             let _ = control.close().await;
-            return Ok(CancelOutcome::Unconfirmed);
+            return Ok(None);
         }
+        Ok(Some(control))
+    }
+
+    async fn send_kill(&self, control: &mut MySqlConnection) -> Result<()> {
+        sqlx::raw_sql(sqlx::AssertSqlSafe(format!("KILL QUERY {}", self.thread)))
+            .execute(control)
+            .await
+            .map_err(map_query_error)?;
+        Ok(())
+    }
+
+    /// End the statement whose remaining rows the session itself no longer wants. The caller must
+    /// then absorb a kill that came too late, before the session runs anything else.
+    pub(crate) async fn kill_own_statement(&self) -> Result<()> {
+        if let Some(mut control) = self.control().await? {
+            self.send_kill(&mut control).await?;
+            let _ = control.close().await;
+        }
+        Ok(())
+    }
+
+    async fn kill(&self) -> Result<CancelOutcome> {
+        let Some(mut control) = self.control().await? else {
+            return Ok(CancelOutcome::Unconfirmed);
+        };
         loop {
             // The statement may have ended while connecting. A kill that comes just too late can
             // only reach this session, which is closed after a cancel.
@@ -78,10 +104,7 @@ impl MySqlCancel {
                 let _ = control.close().await;
                 return Ok(outcome);
             }
-            sqlx::raw_sql(sqlx::AssertSqlSafe(format!("KILL QUERY {}", self.thread)))
-                .execute(&mut control)
-                .await
-                .map_err(map_query_error)?;
+            self.send_kill(&mut control).await?;
             // Repeated because a kill sent before the statement arrived does nothing.
             for _ in 0..10 {
                 if self.state.outcome().is_some() {

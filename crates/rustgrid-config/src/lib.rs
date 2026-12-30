@@ -22,7 +22,7 @@ const CURRENT_VERSION: u32 = 3;
 /// loading one drops that old default (a value the user chose differently is kept).
 const DROP_OLD_QUERY_TIMEOUT_BEFORE: u32 = 3;
 const PROFILES_FILE: &str = "connections.json";
-const SETTINGS_VERSION: u32 = 23;
+const SETTINGS_VERSION: u32 = 24;
 const SETTINGS_FILE: &str = "settings.json";
 /// The settings version that introduced 保留对象搜索 as a deliberate choice. Files written before
 /// it kept the old `false` default, so loading turns the switch on once; a file that version or
@@ -434,6 +434,9 @@ struct SettingsFile {
     /// The most statements one query run may execute (0: no limit).
     #[serde(default = "default_max_statements")]
     max_statements_per_run: u32,
+    /// The most rows a query result shows at first (0: no limit).
+    #[serde(default = "default_max_result_rows")]
+    max_result_rows: u32,
     /// Stop a script at its first failing statement (off: run the rest and report each).
     #[serde(default)]
     stop_on_error: bool,
@@ -524,6 +527,14 @@ fn default_max_statements() -> u32 {
     DEFAULT_MAX_STATEMENTS
 }
 
+/// The default cap on the rows a query result reads at first, so a `SELECT` over a huge table does
+/// not fill the memory. Options → SQL Execution changes it; 0 removes it.
+pub const DEFAULT_MAX_RESULT_ROWS: u32 = 1000;
+
+fn default_max_result_rows() -> u32 {
+    DEFAULT_MAX_RESULT_ROWS
+}
+
 #[derive(Debug, Clone)]
 pub struct AppSettings {
     pub theme: ThemeSetting,
@@ -596,6 +607,8 @@ pub struct AppSettings {
     pub single_click_open: bool,
     /// The most statements one query run may execute, against accidents (0: no limit).
     pub max_statements_per_run: u32,
+    /// The most rows a query result shows before the user loads more (0: no limit).
+    pub max_result_rows: u32,
     /// Stop a script at its first failing statement (off: run the rest and report each).
     pub stop_on_error: bool,
     /// Where the updater checks for and downloads a new release: GitHub (canonical) or CNB (the
@@ -643,6 +656,7 @@ impl Default for AppSettings {
             restore_session: true,
             single_click_open: false,
             max_statements_per_run: DEFAULT_MAX_STATEMENTS,
+            max_result_rows: DEFAULT_MAX_RESULT_ROWS,
             stop_on_error: false,
             update_source: UpdateSource::default(),
             window_geometry: None,
@@ -1122,6 +1136,7 @@ impl ConfigStore {
             restore_session: file.restore_session,
             single_click_open: file.single_click_open,
             max_statements_per_run: file.max_statements_per_run,
+            max_result_rows: file.max_result_rows,
             stop_on_error: file.stop_on_error,
             update_source: file.update_source,
             window_geometry: file.window_geometry,
@@ -1166,6 +1181,7 @@ impl ConfigStore {
             restore_session: settings.restore_session,
             single_click_open: settings.single_click_open,
             max_statements_per_run: settings.max_statements_per_run,
+            max_result_rows: settings.max_result_rows,
             stop_on_error: settings.stop_on_error,
             update_source: settings.update_source,
             window_geometry: settings.window_geometry,
@@ -1731,6 +1747,23 @@ mod tests {
             serde_json::from_str(r#"{ "version": 22, "designer_show_defaults": false }"#)
                 .expect("parse v22");
         assert!(!chosen.designer_show_defaults);
+    }
+
+    #[test]
+    fn max_result_rows_defaults_to_the_limit_and_keeps_a_saved_choice() {
+        let older: SettingsFile = serde_json::from_str(r#"{ "version": 23 }"#).expect("parse v23");
+        assert_eq!(older.max_result_rows, DEFAULT_MAX_RESULT_ROWS);
+
+        let root = temp_dir("result-rows");
+        let store = ConfigStore::with_root(&root);
+        let settings = AppSettings {
+            max_result_rows: 0,
+            ..AppSettings::default()
+        };
+        store.save_settings(&settings).expect("save settings");
+        let loaded = store.load_settings().expect("load settings");
+        assert_eq!(loaded.max_result_rows, 0);
+        let _ = fs::remove_dir_all(&root);
     }
 
     #[test]

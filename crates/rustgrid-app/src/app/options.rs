@@ -458,6 +458,7 @@ impl AppView {
         self.options_data_dir_moving = false;
         self.options_data_dir_close = false;
         self.set_options_max_statements(self.max_statements_per_run.to_string(), cx);
+        self.set_options_max_result_rows(self.max_result_rows.to_string(), cx);
         self.recording_shortcut = None;
         self.ensure_shortcut_search(cx);
         self.ensure_language_combo(cx);
@@ -1134,6 +1135,9 @@ impl AppView {
         // An empty or invalid entry keeps the current limit.
         if let Ok(limit) = self.options_max_statements.trim().parse::<u32>() {
             self.max_statements_per_run = limit;
+        }
+        if let Ok(limit) = self.options_max_result_rows.trim().parse::<u32>() {
+            self.max_result_rows = limit;
         }
         self.recording_shortcut = None;
         // Re-bind every command: the previously bound keystrokes are shadowed by a `NoAction`
@@ -2319,11 +2323,32 @@ impl AppView {
                     .bg(rgba(theme.primary << 8 | 0x1f))
             },
         );
+        let max_result_rows_row = setting_row(
+            "options-max-result-rows",
+            theme,
+            t!("options.execution.max_result_rows").to_string(),
+            Some(t!("options.execution.max_result_rows_hint").to_string()),
+            div()
+                .w(px(80.0))
+                .flex_none()
+                .children(self.options_max_result_rows_input.clone())
+                .into_any_element(),
+            false,
+        )
+        .on_mouse_down(
+            MouseButton::Right,
+            self.copy_label_menu(t!("options.execution.max_result_rows").to_string(), cx),
+        );
         div()
             .flex()
             .flex_col()
             .gap_3()
             .w_full()
+            .child(section_label(
+                theme,
+                t!("options.execution.results").to_string(),
+            ))
+            .child(settings_card(theme).child(max_result_rows_row))
             .child(section_label(
                 theme,
                 t!("options.execution.script").to_string(),
@@ -2357,21 +2382,47 @@ impl AppView {
             input.update(cx, |input, cx| input.set_text(value, cx));
             return;
         }
+        let input =
+            self.options_count_input(value, |app, digits| app.options_max_statements = digits, cx);
+        self.options_max_statements_input = Some(input);
+    }
+
+    /// Stage the result row limit and show it in its field (built on first use).
+    fn set_options_max_result_rows(&mut self, value: String, cx: &mut Context<'_, Self>) {
+        self.options_max_result_rows = value.clone();
+        if let Some(input) = self.options_max_result_rows_input.clone() {
+            input.update(cx, |input, cx| input.set_text(value, cx));
+            return;
+        }
+        let input = self.options_count_input(
+            value,
+            |app, digits| app.options_max_result_rows = digits,
+            cx,
+        );
+        self.options_max_result_rows_input = Some(input);
+    }
+
+    /// A field for a count, whose digits `stage` keeps until the options are applied.
+    fn options_count_input(
+        &self,
+        value: String,
+        stage: fn(&mut Self, String),
+        cx: &mut Context<'_, Self>,
+    ) -> Entity<TextInput> {
         let theme = self.theme;
         let weak = cx.weak_entity();
-        let input = cx.new(move |cx| {
+        cx.new(move |cx| {
             TextInput::new(theme, value, TextInputOptions::default(), cx).on_change(Rc::new(
                 move |text, _window, cx| {
                     // Keep only the digits, so the field always holds a valid count.
                     let digits: String = text.chars().filter(char::is_ascii_digit).collect();
                     let _ = weak.update(cx, |app, cx| {
-                        app.options_max_statements = digits;
+                        stage(app, digits);
                         cx.notify();
                     });
                 },
             ))
-        });
-        self.options_max_statements_input = Some(input);
+        })
     }
 
     /// The 编辑器 page: a live preview plus the editor settings.
@@ -2579,6 +2630,11 @@ impl AppView {
                 .trim()
                 .parse::<u32>()
                 .is_ok_and(|limit| limit != self.max_statements_per_run)
+            || self
+                .options_max_result_rows
+                .trim()
+                .parse::<u32>()
+                .is_ok_and(|limit| limit != self.max_result_rows)
     }
 
     /// Restore one page's staged options to their built-in defaults. Nothing is applied until
@@ -2624,6 +2680,10 @@ impl AppView {
                 self.options_stop_on_error = false;
                 self.set_options_max_statements(
                     rustgrid_config::DEFAULT_MAX_STATEMENTS.to_string(),
+                    cx,
+                );
+                self.set_options_max_result_rows(
+                    rustgrid_config::DEFAULT_MAX_RESULT_ROWS.to_string(),
                     cx,
                 );
             }

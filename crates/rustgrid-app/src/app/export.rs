@@ -24,6 +24,17 @@ use super::*;
 /// bound the memory a single page holds.
 const EXPORT_PAGE_SIZE: u64 = 5_000;
 
+/// How to read the whole result of a query grid that shows only its first rows.
+fn unread_rows(state: &GridState) -> Option<QueryReread> {
+    let limit = state.limit.as_ref().filter(|limit| limit.truncated)?;
+    Some(QueryReread {
+        connection: state.connection.clone(),
+        database: Some(state.database.clone()).filter(|database| !database.is_empty()),
+        schema: limit.schema.clone(),
+        sql: state.sql.clone()?,
+    })
+}
+
 /// Whether the wizard is writing several query results into one workbook. Only `.xlsx` has
 /// sheets; the other formats keep one file per result.
 fn combined_workbook(wizard: &ExportWizard) -> bool {
@@ -215,6 +226,7 @@ impl AppView {
                         name,
                         columns: grid.state.all_columns.clone(),
                         rows: grid.state.rows.clone(),
+                        rest: unread_rows(&grid.state),
                     });
                 }
             }
@@ -237,6 +249,7 @@ impl AppView {
                     name,
                     columns: grid.state.all_columns.clone(),
                     rows: grid.state.rows.clone(),
+                    rest: unread_rows(&grid.state),
                 });
             }
         }
@@ -1110,7 +1123,7 @@ impl AppView {
             return;
         }
         // Snapshot everything the run needs so no `AppView` borrow is held across the awaits.
-        let plans: Vec<ExportPlan> = wizard
+        let mut plans: Vec<ExportPlan> = wizard
             .tables
             .iter()
             .filter(|table| table.selected)
@@ -1219,6 +1232,58 @@ impl AppView {
             _ => SqlDialect::MySql,
         };
         cx.spawn(async move |this, cx| {
+            // A limited query result holds only its first rows: read all of them now. Without them
+            // the files would silently miss data, so a failure ends the export.
+            for plan in plans.iter_mut() {
+                let Some(snapshot) = plan.snapshot.as_mut() else {
+                    continue;
+                };
+                let Some(rest) = snapshot.rest.take() else {
+                    continue;
+                };
+                let shown = snapshot.rows.len();
+                let stop = cancel.clone();
+                let read = match runtime
+                    .spawn(async move { rest.run(None, Some(stop)).await })
+                    .await
+                {
+                    Ok(result) => result,
+                    Err(error) => Err(Error::other(error)),
+                };
+                let cancelled = cancel.load(std::sync::atomic::Ordering::Relaxed);
+                match read {
+                    Ok(result) if !cancelled => {
+                        let added = result.rows.len().saturating_sub(shown);
+                        snapshot.columns = result.columns;
+                        snapshot.rows = Arc::new(result.rows);
+                        let _ = this.update(cx, |app, cx| {
+                            if let Some(wizard) = app.export_wizard.as_mut() {
+                                wizard.rows_total += added;
+                            }
+                            cx.notify();
+                        });
+                    }
+                    read => {
+                        let error = match read {
+                            Err(error) if !cancelled => error.to_string(),
+                            _ => t!("export.log.cancelled").to_string(),
+                        };
+                        let message = t!(
+                            "export.log.table_failed",
+                            name = plan.name.clone(),
+                            error = error
+                        )
+                        .to_string();
+                        let count = plans.len();
+                        let _ = this.update(cx, |app, cx| {
+                            app.export_log(message, cx);
+                            app.export_finish(0, count, cx);
+                        });
+                        return;
+                    }
+                }
+            }
+
             let mut exported = 0usize;
             let mut failed = 0usize;
             let cancel_flag = cancel.clone();

@@ -810,6 +810,7 @@ impl Connection for SqlServerConnection {
             rows_affected,
             has_result_set: false,
             last_insert_id: None,
+            truncated: false,
         }))
     }
 
@@ -2373,6 +2374,7 @@ fn empty_result(statement: String) -> QueryResult {
         rows_affected: 0,
         has_result_set: false,
         last_insert_id: None,
+        truncated: false,
     }
 }
 
@@ -2441,6 +2443,7 @@ pub(crate) async fn run_statement(
             rows_affected: 0,
             has_result_set,
             last_insert_id: None,
+            truncated: false,
         })
     } else if is_dml(sql) || !params.is_empty() {
         let result = client
@@ -2454,6 +2457,7 @@ pub(crate) async fn run_statement(
             rows_affected: result.total(),
             has_result_set: false,
             last_insert_id: None,
+            truncated: false,
         })
     } else {
         // DDL and other batches: send as one text batch so `CREATE PROCEDURE`/`VIEW`
@@ -2498,6 +2502,7 @@ pub(crate) async fn run_statement(
             rows_affected: 0,
             has_result_set,
             last_insert_id: None,
+            truncated: false,
         })
     }
 }
@@ -2534,6 +2539,7 @@ async fn run_batch_sets(client: &mut SqlClient, sql: &str) -> Result<Vec<QueryRe
                     rows_affected: 0,
                     has_result_set: true,
                     last_insert_id: None,
+                    truncated: false,
                 });
             }
             QueryItem::Row(row) => {
