@@ -14,12 +14,12 @@ const sidebarFor = (locale: Locale) => {
 }
 
 export default defineUserConfig({
-  base: '/',
+  base: '/debe/',
   lang: 'en-US',
   title: 'DeBe',
   description: 'A lightweight, native, Navicat-style database GUI written in Rust.',
   head: [
-    ['link', { rel: 'icon', href: '/images/logo.png' }],
+    ['link', { rel: 'icon', href: '/debe/images/logo.png' }],
     ['meta', { name: 'theme-color', content: '#000000' }],
     [
       'script',
@@ -39,12 +39,14 @@ export default defineUserConfig({
       {},
       `(function () {
   try {
-    var base = '/';
+    var base = '/debe/';
     var path = window.location.pathname;
-    var root = ['/', '/index.html', '/zh/', '/zh/index.html'].includes(path);
+    var root = ['', 'index.html', 'zh/', 'zh/index.html'].some(function (page) {
+      return path === base + page;
+    });
     if (root) {
-      var guide = path.startsWith('/zh/') ? '/zh/guide/workspace.html' : '/guide/workspace.html';
-      window.location.replace(guide + window.location.search);
+      var guide = path.startsWith(base + 'zh/') ? 'zh/guide/workspace.html' : 'guide/workspace.html';
+      window.location.replace(base + guide + window.location.search);
       return;
     }
     var pages = [
@@ -104,7 +106,7 @@ export default defineUserConfig({
   theme: defaultTheme({
     logo: '/images/logo.png',
     logoDark: '/images/logo.png',
-    repo: 'yisier/rustgrid',
+    repo: 'quyenexist/debe',
     docsDir: '.',
     sidebarDepth: 2,
     editLink: false,

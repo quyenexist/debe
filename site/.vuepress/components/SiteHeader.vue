@@ -21,7 +21,7 @@ const isDark = useDarkMode()
 const zh = computed(() => route.path === '/zh' || route.path.startsWith('/zh/'))
 
 const guideHref = computed(() => withBase(zh.value ? '/zh/guide/workspace.html' : '/guide/workspace.html'))
-const repoUrl = 'https://github.com/yisier/rustgrid'
+const repoUrl = 'https://github.com/quyenexist/debe'
 
 const navItems = computed(() => [
   {

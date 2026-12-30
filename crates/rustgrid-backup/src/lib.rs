@@ -637,7 +637,7 @@ fn read_manifest_from(file: &mut File) -> Result<BackupManifest> {
     let mut header = [0u8; HEADER_LEN];
     file.read_exact(&mut header)?;
     if &header[..8] != MAGIC {
-        return Err(BackupError::Format("not a RustGrid backup".to_string()));
+        return Err(BackupError::Format("not a DeBe backup".to_string()));
     }
     let version = u32::from_le_bytes([header[8], header[9], header[10], header[11]]);
     if version != FORMAT_VERSION {

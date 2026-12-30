@@ -1265,7 +1265,7 @@ impl AppView {
             .collect();
 
         let header = vec![
-            "-- RustGrid sync script".to_string(),
+            "-- DeBe sync script".to_string(),
             format!("-- mode: {}", sync_mode_label(mode)),
             format!("-- source: {}", self.sync_scope_label(true)),
             format!("-- target: {}", self.sync_scope_label(false)),
@@ -7482,7 +7482,7 @@ mod tests {
 
     #[test]
     fn migration_script_keeps_every_table_in_order_with_its_body() {
-        let header = vec!["-- RustGrid sync script".to_string()];
+        let header = vec!["-- DeBe sync script".to_string()];
         let entries = vec![
             (
                 "users".to_string(),
@@ -7498,7 +7498,7 @@ mod tests {
             ("blank".to_string(), String::new()),
         ];
         let script = build_migration_script(&header, &entries);
-        assert!(script.starts_with("-- RustGrid sync script\n"));
+        assert!(script.starts_with("-- DeBe sync script\n"));
         // The order is the caller's dependency order, and every table is accounted for.
         let tables: Vec<&str> = script
             .lines()

@@ -1950,7 +1950,7 @@ mod tests {
     fn overlay_script_area_takes_the_panel_height(cx: &mut TestAppContext) {
         cx.update(gpui_kit::init);
         let sql = concat!(
-            "-- RustGrid sync script\n",
+            "-- DeBe sync script\n",
             "-- mode: all\n",
             "-- source: db · t\n",
             "-- target: db2\n\n",

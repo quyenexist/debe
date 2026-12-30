@@ -1011,7 +1011,7 @@ impl AppView {
                 div()
                     .text_size(px(12.0))
                     .text_color(rgb(theme.text_muted))
-                    .child("github.com/yisier/rustgrid"),
+                    .child("github.com/quyenexist/debe"),
             )
             .child(div().flex_1())
             .child(

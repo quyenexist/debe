@@ -142,7 +142,7 @@ impl Host {
 }
 
 async fn prompt(req: &Request, gui: Option<mpsc::Sender<Prompt>>) -> Reply<String> {
-    let gui = gui.ok_or("Open RustGrid to use this tool")?;
+    let gui = gui.ok_or("Open DeBe to use this tool")?;
     let config = profiles::resolve(&req.id, req.database.clone())?;
     if req.input.len() > 16384 || req.input.contains('\0') {
         return Err("Invalid input".into());
@@ -163,7 +163,7 @@ async fn prompt(req: &Request, gui: Option<mpsc::Sender<Prompt>>) -> Reply<Strin
         input: req.input.clone(),
         reply: tx,
     })
-    .map_err(|_| "RustGrid busy")?;
+    .map_err(|_| "DeBe busy")?;
     let data = tokio::time::timeout(Duration::from_secs(50), rx)
         .await
         .map_err(|_| "Approval expired")?
@@ -208,6 +208,6 @@ impl Backend {
         tokio::time::timeout(Duration::from_secs(55), rpc)
             .await
             .map_err(|_| "Local host timed out")?
-            .map_err(|_| "Local host disconnected. Check RustGrid before retrying.")?
+            .map_err(|_| "Local host disconnected. Check DeBe before retrying.")?
     }
 }
