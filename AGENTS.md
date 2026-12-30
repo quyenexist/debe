@@ -6,6 +6,18 @@ Rust 2024 + GPUI (`gpui-kit` on `gpui-fast`) for Windows/macOS/Linux.
 **Extensibility is a first-class requirement** (engine behavior stays in driver crates/specs,
 never in UI code) and **small install size is a hard requirement**.
 
+## Named database flows
+
+When asked to run a flow by name (including “chạy flow <name>”), use the repository root.
+List exact names with `uv run --script tools/db-assert/flow.py --list`. Inspect the matching
+`tools/db-assert/{flows,flows.local}/<name>.yaml` and confirm it targets the intended test
+environment. Run `uv run --script tools/db-assert/flow.py <name>` once. For the bundled
+`checkout` demo without TEST_API_URL, use `python3 crates/rustgrid-mcp/harness.py` instead.
+It provisions isolated Docker fixtures and runs checkout plus the MCP tests. For unknown names
+list available flows. Never guess an API target, grant access, or replay a failed write.
+Report the run ID when available, failed phase, assertion outcome and cleanup status.
+See docs/MCP.md for configuration. The automatic Stop hook only runs read-only assertions.
+
 ## Workspace map
 
 - Root `Cargo.toml` owns every version under `[workspace.dependencies]` (members use

@@ -1,5 +1,9 @@
 """Exercise MCP with three disposable local databases and no RustGrid user profiles."""
+import json
 import os
+import re
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 import secrets
 import subprocess
@@ -32,6 +36,48 @@ def ready(instance, *args):
     raise RuntimeError("Timed out waiting for a database fixture")
 
 
+def checkout_api(stack, pg_cli):
+    def query(sql):
+        return docker("exec", *pg_cli, "-Atc", sql).stdout.strip()
+
+    class Orders(BaseHTTPRequestHandler):
+        def reply(self, status, data=None):
+            self.send_response(status)
+            self.end_headers()
+            if data:
+                self.wfile.write(json.dumps(data).encode())
+
+        def do_POST(self):
+            if self.path == "/orders":
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                ref = body["reference"]
+                if re.fullmatch("[a-f0-9]{32}", ref) and body["amount"] == 125:
+                    order = query(f"INSERT INTO orders(reference, status, amount) "
+                                  f"VALUES ('{ref}', 'pending', 125) RETURNING id")
+                    self.reply(201, {"data": {"id": int(order.splitlines()[0])}})
+                    return
+            match = re.fullmatch(r"/orders/([0-9]+)/pay", self.path)
+            if match and query(f"UPDATE orders SET status='paid' WHERE id={match[1]} "
+                               "AND status='pending'") == "UPDATE 1":
+                self.reply(200, {"status": "paid"})
+                return
+            self.reply(400)
+
+        def do_DELETE(self):
+            match = re.fullmatch(r"/orders/by-reference/([a-f0-9]{32})", self.path)
+            if match and query(f"DELETE FROM orders WHERE reference='{match[1]}'") == "DELETE 1":
+                self.reply(204)
+                return
+            self.reply(404)
+
+    server = stack.enter_context(HTTPServer(("127.0.0.1", 0), Orders))
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    stack.callback(thread.join)
+    stack.callback(server.shutdown)
+    return f"http://127.0.0.1:{server.server_port}"
+
+
 def run(stack):
     password = secrets.token_hex(16)
     admin = secrets.token_hex(20)
@@ -62,13 +108,15 @@ def run(stack):
         CREATE TABLE sample(id integer PRIMARY KEY, label text, doc jsonb);
         INSERT INTO sample VALUES(1,'hello','{{"ok":true}}');
         CREATE USER reader PASSWORD '{password}';
-        GRANT SELECT ON sample TO reader;
+        CREATE TABLE orders(id serial PRIMARY KEY, reference text UNIQUE, status text, amount integer);
+        GRANT SELECT ON sample, orders TO reader;
     """)
     docker("exec", *redis_cli, "SET", "test:one", "test-value")
-    env = dict(os.environ, RG_TEST_PORT=mysql_port, RG_TEST_PASSWORD=password,
+    env = dict(os.environ, TEST_API_URL=checkout_api(stack, pg_cli),
+               RG_TEST_ASSERTIONS="1", RG_TEST_PORT=mysql_port, RG_TEST_PASSWORD=password,
                RG_PG_PORT=pg_port, RG_REDIS_PORT=cache_port)
     subprocess.run(
-        ["cargo", "test", "--locked", "-p", "rustgrid-mcp", "--", "--include-ignored"],
+        ["cargo", "test", "--locked", "-p", "rustgrid-mcp", "--", "--include-ignored", "--show-output"],
         cwd=ROOT, env=env, check=True, timeout=1200
     )
     # Check database state outside the MCP server as an independent postcondition.
@@ -78,9 +126,11 @@ def run(stack):
         docker("exec", *pg_cli, "-Atc", query).stdout.strip(),
         docker("exec", *redis_cli, "GET", "test:one").stdout.strip(),
     ]
+    if docker("exec", *pg_cli, "-Atc", "SELECT count(*) FROM orders").stdout.strip() != "0":
+        raise RuntimeError("Checkout cleanup left orders behind")
     if observed != ["hello", "hello", "test-value"]:
         raise RuntimeError("Unexpected fixture mutation")
-    print("PASS: MCP tool tests passed and all three sample values are unchanged.")
+    print("PASS: MCP tool tests passed, checkout cleaned up, all three sample values unchanged.")
 
 
 if __name__ == "__main__":

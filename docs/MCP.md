@@ -62,14 +62,115 @@ Ask for exactly one kind at a time. Approval expires after 50 seconds. Context m
 - selected_rows returns selected visible cells, including staged cell values, in a bounding area of at most 50 rows and 64 columns. Unselected columns are omitted.
 - json_cell requires one selected cell with valid JSON. It returns a parsed JSON value.
 
+## Database Assertion Harness
+
+Run one trusted YAML file per business flow. Prepare fixtures and drive the application through its test API before running the checks. The standalone assertion runner only calls RustGrid MCP `query` and `redis_get`. It does not run setup commands, grant access, or change data.
+
+1. Install [uv](https://docs.astral.sh/uv/) and put `rustgrid-mcp` on PATH, or set `RUSTGRID_MCP_BIN` to its absolute path. uv manages Python 3.10+ and PyYAML for the runner.
+2. Copy [example.yaml](../tools/db-assert/example.yaml) to `db-assert.local.yaml` at the repository root. Replace the fixture IDs with enabled test profile IDs from `list_connections`, adapt queries and expected values, and remove unused cases. The local file is gitignored. Never add passwords or sensitive case names.
+3. Run the suite manually from the repository root.
+
+```sh
+uv run --script tools/db-assert/run.py db-assert.local.yaml
+```
+
+Each list entry needs a unique name, connection_id, one of sql or key, and one expectation. The database override is optional. For example, after a checkout test creates order 42, verify its final status.
+
+```yaml
+- name: checkout settled
+  connection_id: shop-test
+  sql: SELECT status FROM orders WHERE id = 42
+  timeout_s: 10
+  expect: {scalar: paid}
+```
+
+| Expectation | Meaning |
+|---|---|
+| `scalar: paid` | Exactly one SQL row and column with this value |
+| `rows: [[1, hello], [2, null]]` | All rows in order and all selected columns in order. Use ORDER BY. |
+| `row_count: 0` | Exact returned row count. For large sets use COUNT(*) with scalar. |
+| `value: "42"` | Exact Redis string. Use null to require a missing key. |
+
+Quote numeric strings, dates and YAML booleans such as "on". SQL NULL and a missing SQL row are distinct. By default each case runs once. Set timeout_s to an integer from 1 to 120 to poll mismatches every 500 ms. MCP errors, timeouts and truncated results abort the suite. Results include case names and failure categories only. Exit codes are 0 for pass, 1 for mismatches and 2 for invalid input or execution errors.
+
+### Automatic checks in Codex
+
+The project [Stop hook](../.codex/hooks.json) runs at the end of each agent turn. Review the hook in a trusted checkout using [Codex hook controls](https://developers.openai.com/codex/hooks/). The command assumes a POSIX shell, git and python3. Ensure the agent environment can run uv and access RustGrid MCP. No local suite means no checks. Remove or rename the local suite to disable checks.
+
+On failure the hook requests one follow-up, then checks again and reports any remaining failure without looping. The hook allows 150 seconds for the whole suite. For longer checks or a different flow, pass its YAML path directly to the CLI. Use the CLI exit code as a required CI gate.
+
+### Named API flows
+
+Ask an agent working in this repository to **run flow checkout**. With no TEST_API_URL the
+agent instructions select the disposable Docker harness below. It runs the bundled
+[checkout flow](../tools/db-assert/flows/checkout.yaml) against a temporary loopback API
+and PostgreSQL database, then independently checks that no orders remain.
+
+For your application, create `tools/db-assert/flows.local/<name>.yaml` (gitignored) or
+`tools/db-assert/flows/<name>.yaml` (shared). Use a unique filename starting with an ASCII
+letter or digit, followed by letters, digits, underscores or hyphens. Set the test API
+origin and any tokens in the agent environment. Use a RustGrid MCP profile enabled for the
+same test environment. Only run trusted flows. HTTP requests can change data.
+
+```sh
+uv run --script tools/db-assert/flow.py --list
+uv run --script tools/db-assert/flow.py checkout --check
+uv run --script tools/db-assert/flow.py checkout
+```
+
+The direct checkout CLI requires TEST_API_URL and the demo profile. The check command
+validates the YAML and required environment variables offline. It cannot verify profile
+grants, API availability or future response values. For a new flow, copy checkout.yaml
+under a new name, adapt the following five fields, then ask the agent to run that name.
+
+| Field | Contract |
+|---|---|
+| base_url | One HTTP(S) origin, for example `${env.TEST_API_URL}`. No redirects or proxy environment variables. |
+| setup | Ordered list of HTTP requests to create fixtures. Can be empty. |
+| steps | One or more business requests. The first failed request stops normal execution. |
+| assertions | One or more existing MCP assertion cases, evaluated after all business requests succeed. |
+| cleanup | Ordered list of HTTP requests. All are attempted in a finally block, including after partial setup. Use an empty list for flows without side effects. |
+
+Each HTTP request needs a static name, method (GET, POST, PUT, PATCH or DELETE), path
+beginning with / and status (one code or a list). Optional fields include json, headers,
+timeout_s (1–120 seconds, default 15), capture and expect_json. Requests share cookies.
+For example, a step can extract an ID and check a nested response field.
+
+```yaml
+- name: create invoice
+  method: POST
+  path: /invoices
+  headers: {Authorization: "Bearer ${env.TEST_TOKEN}"}
+  json: {reference: "${run_id}"}
+  status: 201
+  capture: {invoice_id: data.items.0.id}
+  expect_json: {data.status: pending}
+```
+
+Use `${invoice_id}` in later values. Captures accept nonempty strings and integers.
+A standalone placeholder preserves its type. Path and SQL captures must be simple IDs
+using the filename character rules. Quote string IDs in SQL, e.g. `WHERE ref = '${run_id}'`.
+Environment substitution in SQL is rejected. Keep secrets out of names, URLs and SQL.
+
+Use the unique per-run `${run_id}` as a client reference for creation, verification and
+cleanup. This permits idempotent cleanup even if the server created a record but the
+response timed out. A cleanup failure fails the flow. A process kill or network outage
+can leave fixtures behind, so use short-lived test data and retain the printed run ID.
+Exit codes follow the assertion CLI. A failed HTTP status or JSON expectation yields 1.
+Configuration and transport errors yield 2. The automatic Stop hook never runs write flows.
+
 ## Test harness
 
-From the repository root with Docker, Python 3 and Rust installed:
+From the repository root with Docker, Python 3, uv and Rust installed:
+
+```sh
+uv run --no-project --with pyyaml==6.0.5 --with httpx==0.28.1 python -m unittest discover -s tools/db-assert
+```
+
+Run the integration tests including both assertion suites and the checkout flow:
 
 ```sh
 python3 crates/rustgrid-mcp/harness.py
 ```
 
 This launches fresh MySQL 8.4, PostgreSQL 16 and Redis 7 containers on randomly assigned loopback ports. The Rust tests use temporary profiles and encrypted credentials. They exercise the MCP protocol, allow/revoke, SQL rejection, row caps, PostgreSQL pool reuse between clients on Unix, Redis reads, log redaction and refusal of desktop calls without a GUI. The harness checks all three sample values directly after the tests, then removes its containers. It does not call an AI provider or test interactive approvals.
-
-For an agent harness, record a small baseline via query and redis_get. Drive the application through its test API. Read the same keys again, poll with a deadline for asynchronous updates and assert expected values in test code. Keep writes and test setup outside MCP. Fail closed on errors, missing data, truncation and timeouts.

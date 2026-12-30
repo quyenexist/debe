@@ -13,3 +13,10 @@ DATABASES.local.md
 
 # Local benchmark credentials (see tools/rgbench/config.example.json).
 tools/rgbench/config.local.json
+
+# Local database assertion suite and Python caches
+/db-assert.local.yaml
+/tools/db-assert/__pycache__/
+
+# Private test flows
+/tools/db-assert/flows.local/

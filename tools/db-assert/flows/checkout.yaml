@@ -1,0 +1,25 @@
+base_url: "${env.TEST_API_URL}"
+setup:
+  - name: create pending order
+    method: POST
+    path: /orders
+    json: {reference: "${run_id}", amount: 125}
+    status: 201
+    capture: {order_id: data.id}
+steps:
+  - name: pay order
+    method: POST
+    path: /orders/${order_id}/pay
+    status: 200
+    expect_json: {status: paid}
+assertions:
+  - name: payment persisted
+    connection_id: demo
+    sql: SELECT status, amount FROM orders WHERE reference = '${run_id}'
+    expect: {rows: [[paid, 125]]}
+    timeout_s: 5
+cleanup:
+  - name: remove test order
+    method: DELETE
+    path: /orders/by-reference/${run_id}
+    status: [204, 404]

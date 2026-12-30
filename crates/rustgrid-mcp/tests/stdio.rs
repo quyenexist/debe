@@ -72,6 +72,21 @@ impl Client {
         c
     }
 
+    fn assert_yaml(&self, script: &str, input: &str) {
+        if std::env::var_os("RG_TEST_ASSERTIONS").is_none() {
+            return;
+        }
+        let result = Command::new("uv")
+            .args(["run", "--script", script, input])
+            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+            .env("RUSTGRID_CONFIG_DIR", self.root.path())
+            .env("RUSTGRID_MCP_BIN", BIN)
+            .output()
+            .unwrap();
+        assert!(result.status.success(), "{result:?}");
+        print!("{}", String::from_utf8_lossy(&result.stdout));
+    }
+
     fn admin(&self, cmd: &str, id: &str) -> bool {
         Command::new(BIN)
             .env("RUSTGRID_CONFIG_DIR", self.root.path())
@@ -154,6 +169,7 @@ fn mysql_stdio() {
     let port = std::env::var("RG_TEST_PORT").unwrap().parse().unwrap();
     let mut c = Client::new(port, &std::env::var("RG_TEST_PASSWORD").unwrap());
     assert!(c.admin("--allow", "demo"));
+    c.assert_yaml("tools/db-assert/run.py", "tools/db-assert/mysql.yaml");
     c.ok("list_databases", json!({"connection_id":"demo"}));
     c.ok(
         "list_tables",
@@ -244,6 +260,8 @@ fn postgres_and_redis_stdio() {
         )
         .unwrap();
     assert!(c.admin("--allow", "demo") && c.admin("--allow", "cache"));
+    c.assert_yaml("tools/db-assert/run.py", "tools/db-assert/example.yaml");
+    c.assert_yaml("tools/db-assert/flow.py", "checkout");
     c.ok("list_databases", json!({"connection_id":"demo"}));
     c.ok(
         "list_tables",

@@ -1,0 +1,22 @@
+- name: sample rows
+  connection_id: demo
+  database: fixture
+  sql: SELECT id, label FROM sample ORDER BY id
+  expect:
+    rows: [[1, hello]]
+
+- name: sample count
+  connection_id: demo
+  sql: SELECT COUNT(*) FROM sample
+  expect: {scalar: 1}
+
+- name: no missing labels
+  connection_id: demo
+  sql: SELECT id FROM sample WHERE label IS NULL
+  expect: {row_count: 0}
+
+- name: cache populated
+  connection_id: cache
+  key: test:one
+  timeout_s: 5
+  expect: {value: test-value}
