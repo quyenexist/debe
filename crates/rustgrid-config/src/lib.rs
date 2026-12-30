@@ -1,3 +1,4 @@
+pub mod mcp;
 mod secrets;
 pub mod transfer;
 

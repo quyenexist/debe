@@ -1,32 +1,24 @@
 use rustgrid_config::ConfigStore;
 use rustgrid_core::{ConnectionConfig, ConnectionProfile};
-use std::{collections::BTreeSet, fs, io::ErrorKind};
+use std::collections::BTreeSet;
 
 pub type Reply<T> = Result<T, String>;
-const POLICY: &str = "mcp-allowed.json";
 
 fn store() -> Reply<ConfigStore> {
     ConfigStore::new().map_err(|_| "RustGrid directory unavailable".into())
 }
 
 fn allowed(store: &ConfigStore) -> Reply<BTreeSet<String>> {
-    match fs::read(store.root().join(POLICY)) {
-        Ok(data) => serde_json::from_slice(&data).map_err(|_| "Invalid mcp-allowed.json".into()),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(BTreeSet::new()),
-        Err(_) => Err("Cannot read MCP policy".into()),
-    }
+    store
+        .mcp_allowed()
+        .map_err(|_| "Cannot read MCP policy".into())
 }
 
 fn mysql(store: &ConfigStore) -> Reply<Vec<ConnectionProfile>> {
     let mut profiles = store
         .load_profiles()
         .map_err(|_| "Cannot read RustGrid profiles")?;
-    profiles.retain(|p| {
-        p.driver.as_str() == "mysql"
-            && p.options
-                .get("mysql.compatibility")
-                .is_none_or(|v| v != "starrocks")
-    });
+    profiles.retain(rustgrid_config::mcp::supported);
     Ok(profiles)
 }
 
@@ -79,9 +71,10 @@ pub fn resolve(id: &str, database: Option<String>) -> Reply<ConnectionConfig> {
 // Local administration only. These actions are never exposed as MCP tools.
 pub fn admin(args: &[String]) -> Reply<()> {
     let store = store()?;
-    let mut ids = allowed(&store)?;
+
     match args {
         [cmd] if cmd == "--profiles" => {
+            let ids = allowed(&store)?;
             println!("RustGrid directory: {}", store.root().display());
             for p in mysql(&store)? {
                 println!(
@@ -95,22 +88,11 @@ pub fn admin(args: &[String]) -> Reply<()> {
                     p.name
                 );
             }
-            return Ok(());
+            Ok(())
         }
-        [cmd, id] if cmd == "--allow" => {
-            if !mysql(&store)?.iter().any(|p| p.id == *id) {
-                return Err("Unknown MySQL profile ID".into());
-            }
-            ids.insert(id.clone());
-        }
-        [cmd, id] if cmd == "--revoke" => {
-            ids.remove(id);
-        }
-        _ => return Err("Usage: rustgrid-mcp [--profiles | --allow ID | --revoke ID]".into()),
+        [cmd, id] if cmd == "--allow" || cmd == "--revoke" => store
+            .set_mcp_access(id, cmd == "--allow")
+            .map_err(|e| e.to_string()),
+        _ => Err("Usage: rustgrid-mcp [--profiles | --allow ID | --revoke ID]".into()),
     }
-    fs::write(
-        store.root().join(POLICY),
-        serde_json::json!(ids).to_string(),
-    )
-    .map_err(|_| "Cannot save MCP policy".into())
 }
