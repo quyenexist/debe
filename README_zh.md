@@ -8,7 +8,7 @@ DeBe 是一款使用 **Rust + GPUI** 构建的跨平台（Windows / macOS / Linu
 MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat，连接树、对象列表、工具栏和弹窗都与你
 熟悉的操作一致，迁移毫无成本。
 
-文档、截图与性能报告：**<https://rustgrid.dev/zh/>**
+文档与截图：**<https://rustgrid.dev/zh/>**
 
 ## 界面预览
 
@@ -106,8 +106,7 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/yisier/rustgrid/releases) 或
-[官网](https://rustgrid.dev/zh/guide/install.html) 下载对应平台的便携压缩包。
+从 [GitHub Releases](https://github.com/yisier/rustgrid/releases) 下载对应平台的便携压缩包。
 
 Windows 上可以使用 [Scoop](https://scoop.sh/) 安装并随版本更新：
 

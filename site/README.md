@@ -1,8 +1,9 @@
 ---
-home: true
+title: The main window
+head:
+  - - meta
+    - http-equiv: refresh
+      content: "0; url=/guide/workspace.html"
 ---
 
-<!--
-  The home page is composed from .vuepress/layouts/HomeLayout.vue and its section components.
-  Keep this file as the home route marker; its markdown body is not rendered.
--->
+[The main window](./guide/workspace.md)

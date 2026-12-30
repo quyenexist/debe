@@ -1,7 +1,6 @@
 # rgbench
 
-The benchmark harness behind the performance report on the documentation site
-(<https://rustgrid.dev/#benchmark>).
+RustGrid database benchmark harness.
 
 It runs the operations a RustGrid grid performs, through RustGrid's own driver crates:
 first page (`fetch_page`, 1,000 rows + `COUNT(*)`), deep pages, a filtered + sorted page,
@@ -51,7 +50,7 @@ cp tools/rgbench/config.example.json tools/rgbench/config.local.json
 # fill in the passwords (config.local.json is gitignored)
 
 cargo build --profile harness -p rgbench
-target/harness/rgbench --config tools/rgbench/config.local.json --out site/.vuepress/data/bench.json
+target/harness/rgbench --config tools/rgbench/config.local.json
 ```
 
 `--only mysql,postgresql` narrows the run. The `harness` profile is an optimized release build

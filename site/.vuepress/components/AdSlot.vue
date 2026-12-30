@@ -309,50 +309,8 @@ const external = computed(() => /^https:\/\//i.test(campaign.value?.url ?? ''))
   color: var(--rg-on-accent);
 }
 
-/* Home: a wider, calmer strip between the guide cards and the closing CTA. */
-.rg-ad--home .rg-ad-inner {
-  border-radius: 16px;
-}
-
-.rg-ad--home .rg-ad-label {
-  padding: 15px 22px 0;
-}
-
-.rg-ad--home .rg-ad-link {
-  gap: 18px;
-  padding: 10px 22px 18px;
-}
-
-.rg-ad--home .rg-ad-image {
-  width: 132px;
-  height: 52px;
-  padding: 7px 12px;
-  border-radius: 11px;
-}
-
-.rg-ad--home .rg-ad-mark {
-  width: 56px;
-  height: 56px;
-  border-radius: 12px;
-  font-size: 22px;
-}
-
-.rg-ad--home .rg-ad-title {
-  font-size: 15.5px;
-}
-
-.rg-ad--home .rg-ad-text {
-  font-size: 12.5px;
-}
-
-.rg-ad--home .rg-ad-cta {
-  padding: 8px 14px;
-  font-size: 12.5px;
-}
-
 @media (max-width: 640px) {
-  .rg-ad-link,
-  .rg-ad--home .rg-ad-link {
+  .rg-ad-link {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 10px;
     padding-inline: 14px;
@@ -363,10 +321,6 @@ const external = computed(() => /^https:\/\//i.test(campaign.value?.url ?? ''))
     justify-self: start;
   }
 
-  .rg-ad--home .rg-ad-image {
-    width: 96px;
-    height: 42px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

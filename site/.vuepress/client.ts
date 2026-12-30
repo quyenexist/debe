@@ -1,6 +1,4 @@
 import { defineClientConfig } from 'vuepress/client'
-import BenchReport from './components/BenchReport.vue'
-import DownloadMenu from './components/DownloadMenu.vue'
 import AdSlot from './components/AdSlot.vue'
 import SiteLayout from './layouts/Layout.vue'
 import NotFound from './layouts/NotFound.vue'
@@ -9,15 +7,13 @@ import './styles/index.scss'
 
 export default defineClientConfig({
   enhance({ app, router }) {
-    app.component('BenchReport', BenchReport)
-    app.component('DownloadMenu', DownloadMenu)
     app.component('AdSlot', AdSlot)
 
     // 51.LA pageviews and download/repository click events (production host only).
     initAnalytics()
 
-    // Remember the language the visitor is actually on. The inline script in the site head only
-    // auto-redirects the English home page, so a manual switch in the navbar is never overridden.
+    // Remember the language the visitor is actually on. The inline script in the site head uses
+    // this preference when opening English documentation links.
     if (typeof window !== 'undefined') {
       router.afterEach((to) => {
         try {

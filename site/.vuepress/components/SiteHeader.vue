@@ -6,7 +6,7 @@ import { RELEASE_VERSION } from '../data/downloads'
 import RgIcon from './RgIcon.vue'
 
 const props = defineProps<{
-  isHome: boolean
+  standalone: boolean
   menuOpen: boolean
 }>()
 
@@ -20,35 +20,22 @@ const isDark = useDarkMode()
 
 const zh = computed(() => route.path === '/zh' || route.path.startsWith('/zh/'))
 
-const homeHref = computed(() => withBase(zh.value ? '/zh/' : '/'))
-const guideHref = computed(() => withBase(zh.value ? '/zh/guide/install.html' : '/guide/install.html'))
+const guideHref = computed(() => withBase(zh.value ? '/zh/guide/workspace.html' : '/guide/workspace.html'))
 const repoUrl = 'https://github.com/yisier/rustgrid'
 
 const navItems = computed(() => [
   {
     label: zh.value ? '指南' : 'Guide',
     href: guideHref.value,
-    active: !props.isHome,
-  },
-  {
-    label: zh.value ? '功能' : 'Features',
-    href: `${homeHref.value}#features`,
-    active: false,
-  },
-  {
-    label: zh.value ? '性能' : 'Benchmarks',
-    href: `${homeHref.value}#benchmark`,
-    active: false,
-  },
-  {
-    label: zh.value ? '下载' : 'Download',
-    href: `${homeHref.value}#download`,
-    active: false,
+    active: !props.standalone,
   },
 ])
 
 /** Keep the current page and hash when switching languages. */
 function languageHref(target: 'zh' | 'en'): string {
+  if (props.standalone) {
+    return withBase(target === 'zh' ? '/zh/guide/workspace.html' : '/guide/workspace.html')
+  }
   let path = route.path || '/'
   path = path.replace(/^\/zh(?=\/|$)/, '') || '/'
   if (target === 'zh') path = path === '/' ? '/zh/' : `/zh${path}`
@@ -68,7 +55,7 @@ const themeLabel = computed(() =>
 )
 
 const menuLabel = computed(() => {
-  if (props.isHome) {
+  if (props.standalone) {
     if (props.menuOpen) return zh.value ? '关闭菜单' : 'Close menu'
     return zh.value ? '打开菜单' : 'Open menu'
   }
@@ -85,31 +72,12 @@ function close() {
   emit('close-menu')
 }
 
-/** On the home page, hash links scroll with the sticky header offset instead of jumping under it. */
-function onNavClick(event: MouseEvent, href: string): void {
-  if (!props.isHome) return
-  const url = new URL(href, window.location.href)
-  const id = decodeURIComponent(url.hash.slice(1))
-  if (!id) return
-  const target = document.getElementById(id)
-  if (!target) return
-  event.preventDefault()
-  emit('close-menu')
-  const top = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - 64))
-  const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  try {
-    window.history.replaceState(window.history.state, '', href)
-  } catch {
-    /* history is unavailable in some embedded views */
-  }
-  window.scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' })
-}
 </script>
 
 <template>
   <header class="rg-header">
     <div class="rg-header__inner">
-      <a class="rg-brand" :href="homeHref" :aria-label="zh ? 'DeBe 首页' : 'DeBe home'" @click="close">
+      <a class="rg-brand" :href="guideHref" :aria-label="zh ? 'DeBe 文档' : 'DeBe documentation'" @click="close">
         <img class="rg-brand__logo" :src="withBase('/images/logo.png')" alt="" width="32" height="32" />
         <span class="rg-brand__name">DeBe</span>
         <span class="rg-brand__version">v{{ RELEASE_VERSION }}</span>
@@ -122,7 +90,7 @@ function onNavClick(event: MouseEvent, href: string): void {
           class="rg-nav__link"
           :class="{ 'is-active': item.active }"
           :href="item.href"
-          @click="onNavClick($event, item.href)"
+          @click="close"
         >
           {{ item.label }}
         </a>
@@ -184,7 +152,7 @@ function onNavClick(event: MouseEvent, href: string): void {
       </div>
     </div>
 
-    <template v-if="isHome">
+    <template v-if="standalone">
       <div v-if="menuOpen" class="rg-mobile-backdrop" @click="close" />
       <Transition name="rg-mobile-nav">
         <div v-if="menuOpen" class="rg-mobile-nav">
@@ -193,7 +161,7 @@ function onNavClick(event: MouseEvent, href: string): void {
               v-for="item in navItems"
               :key="item.href"
               :href="item.href"
-              @click="onNavClick($event, item.href)"
+              @click="close"
             >
               <span>{{ item.label }}</span>
               <RgIcon name="arrow-up-right" :size="17" />

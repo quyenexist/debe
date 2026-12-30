@@ -392,7 +392,7 @@ svg {
   margin: 14px 0;
 }
 
-.rg-prose.rg-prose a:not(.header-anchor):not(.rg-download__main):not(.rg-ad-link) {
+.rg-prose.rg-prose a:not(.header-anchor):not(.rg-ad-link) {
   color: var(--rg-accent-text);
   text-decoration: underline;
   text-decoration-color: var(--rg-accent-line);
@@ -403,16 +403,14 @@ svg {
     text-decoration-color 0.14s ease;
 }
 
-.rg-prose.rg-prose a:not(.header-anchor):not(.rg-download__main):not(.rg-ad-link):hover {
+.rg-prose.rg-prose a:not(.header-anchor):not(.rg-ad-link):hover {
   color: var(--rg-accent-hover);
   text-decoration-color: currentColor;
 }
 
 /* Embedded widgets bring their own link styling; undo the theme's default underline. */
 .rg-prose.rg-prose a.rg-ad-link,
-.rg-prose.rg-prose a.rg-download__main,
-.rg-prose.rg-prose a.rg-ad-link:hover,
-.rg-prose.rg-prose a.rg-download__main:hover {
+.rg-prose.rg-prose a.rg-ad-link:hover {
   text-decoration: none;
 }
 

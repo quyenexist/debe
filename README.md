@@ -9,7 +9,7 @@ MongoDB, built with **Rust + GPUI**. Its layout and interactions follow Navicat,
 nothing: the connection tree, object lists, toolbars and dialogs all behave the way you already
 expect.
 
-Documentation, screenshots and the benchmark report: **<https://rustgrid.dev/>**
+Documentation and screenshots: **<https://rustgrid.dev/>**
 
 ## Screenshots
 
@@ -117,8 +117,7 @@ Click a screenshot to view it full size.
 ## Install
 
 Download the portable archive for your platform from
-[GitHub Releases](https://github.com/yisier/rustgrid/releases) or the
-[website](https://rustgrid.dev/guide/install.html).
+[GitHub Releases](https://github.com/yisier/rustgrid/releases).
 
 On Windows, [Scoop](https://scoop.sh/) installs DeBe and keeps it updated:
 

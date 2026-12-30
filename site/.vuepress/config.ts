@@ -5,15 +5,6 @@ import { docTopAdPlugin } from './markdown/docTopAd'
 import { mediaPlugin } from './markdown/media'
 import { GUIDE_GROUPS } from './data/navigation'
 import type { Locale } from './data/navigation'
-import { PLATFORM_ORDER, platformDownloadUrl, platformLabel } from './data/downloads'
-import type { ReleaseSource } from './data/downloads'
-
-const downloadItems = (source: ReleaseSource, chinese: boolean) =>
-  PLATFORM_ORDER.map((platform) => ({
-    text: platformLabel(platform, chinese),
-    link: platformDownloadUrl(source, platform),
-  }))
-
 const sidebarFor = (locale: Locale) => {
   const groups = GUIDE_GROUPS[locale].map((group) => ({
     text: group.text,
@@ -49,10 +40,14 @@ export default defineUserConfig({
       `(function () {
   try {
     var base = '/';
+    var path = window.location.pathname;
+    var root = ['/', '/index.html', '/zh/', '/zh/index.html'].includes(path);
+    if (root) {
+      var guide = path.startsWith('/zh/') ? '/zh/guide/workspace.html' : '/guide/workspace.html';
+      window.location.replace(guide + window.location.search);
+      return;
+    }
     var pages = [
-      '',
-      'index.html',
-      'guide/install.html',
       'guide/workspace.html',
       'guide/connections.html',
       'guide/tables.html',
@@ -70,7 +65,6 @@ export default defineUserConfig({
       'guide/settings.html',
       'guide/shortcuts.html'
     ];
-    var path = window.location.pathname;
     if (path.indexOf(base) !== 0) return;
     var rel = path.slice(base.length);
     if (rel.indexOf('zh/') === 0 || pages.indexOf(rel) === -1) return;
@@ -119,9 +113,7 @@ export default defineUserConfig({
     colorMode: 'auto',
     colorModeSwitch: true,
     navbar: [
-      { text: 'Guide', link: '/guide/install.html' },
-      { text: 'Benchmark', link: '/#benchmark' },
-      { text: 'Download', children: downloadItems('github', false) },
+      { text: 'Guide', link: '/guide/workspace.html' },
     ],
     sidebar: sidebarFor('en'),
     locales: {
@@ -130,9 +122,7 @@ export default defineUserConfig({
         selectLanguageName: 'English',
         selectLanguageText: 'Languages',
         navbar: [
-          { text: 'Guide', link: '/guide/install.html' },
-          { text: 'Benchmark', link: '/#benchmark' },
-          { text: 'Download', children: downloadItems('github', false) },
+          { text: 'Guide', link: '/guide/workspace.html' },
         ],
         sidebar: sidebarFor('en'),
       },
@@ -141,9 +131,7 @@ export default defineUserConfig({
         selectLanguageName: '简体中文',
         selectLanguageText: '选择语言',
         navbar: [
-          { text: '指南', link: '/zh/guide/install.html' },
-          { text: '性能报告', link: '/zh/#benchmark' },
-          { text: '下载', children: downloadItems('cnb', true) },
+          { text: '指南', link: '/zh/guide/workspace.html' },
         ],
         sidebar: sidebarFor('zh'),
       },

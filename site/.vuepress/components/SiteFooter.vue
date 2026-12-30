@@ -15,8 +15,8 @@ const licenseUrl = `${repoUrl}/blob/main/LICENSE`
 
 const docLinks = computed(() => [
   {
-    label: zh.value ? '安装与首次启动' : 'Install',
-    href: withBase(zh.value ? '/zh/guide/install.html' : '/guide/install.html'),
+    label: zh.value ? '主界面' : 'The main window',
+    href: withBase(zh.value ? '/zh/guide/workspace.html' : '/guide/workspace.html'),
   },
   {
     label: zh.value ? '表与数据网格' : 'Tables & data grid',
@@ -51,7 +51,7 @@ const docLinks = computed(() => [
     <div class="rg-footer__inner">
       <div class="rg-footer__top">
         <div class="rg-footer__brand">
-          <a class="rg-footer__brand-row" :href="withBase(zh ? '/zh/' : '/')">
+          <a class="rg-footer__brand-row" :href="withBase(zh ? '/zh/guide/workspace.html' : '/guide/workspace.html')">
             <img :src="withBase('/images/logo.png')" alt="" width="34" height="34" />
             <span>DeBe</span>
           </a>

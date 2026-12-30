@@ -14,7 +14,7 @@
  * Campaigns marked `devOnly` appear under `npm run dev` only and are omitted from production builds.
  */
 
-export type AdSlotId = 'home' | 'doc-top' | 'doc-bottom'
+export type AdSlotId = 'doc-top' | 'doc-bottom'
 
 export type AdLocale = 'en' | 'zh'
 
@@ -28,7 +28,7 @@ export interface AdCampaign {
   id: string
   slots: AdSlotId[]
   sponsor: string
-  /** `https://…` or a site-relative path such as `/guide/install.html`. */
+  /** `https://…` or a site-relative path such as `/guide/workspace.html`. */
   url: string
   /** `/ads/<file>` under `site/.vuepress/public/`, or an absolute `https://` image URL. */
   image?: string
@@ -46,7 +46,6 @@ export interface AdCampaign {
 }
 
 export const adSlots: Record<AdSlotId, { enabled: boolean }> = {
-  home: { enabled: true },
   'doc-top': { enabled: true },
   'doc-bottom': { enabled: true },
 }
@@ -54,7 +53,7 @@ export const adSlots: Record<AdSlotId, { enabled: boolean }> = {
 export const campaigns: AdCampaign[] = [
   {
     id: 'rainyun',
-    slots: ['home', 'doc-top', 'doc-bottom'],
+    slots: ['doc-top', 'doc-bottom'],
     locales: ['zh'],
     sponsor: '雨云',
     url: 'https://www.rainyun.com/MjY0MzY1_',

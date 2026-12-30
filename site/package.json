@@ -2,7 +2,7 @@
   "name": "rustgrid-docs",
   "private": true,
   "version": "0.1.0",
-  "description": "RustGrid documentation and benchmark report",
+  "description": "DeBe documentation",
   "type": "module",
   "scripts": {
     "dev": "vuepress dev .",

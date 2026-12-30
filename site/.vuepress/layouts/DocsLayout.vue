@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { Content, RouteLink, onContentUpdated, useRoute, withBase } from 'vuepress/client'
+import { Content, RouteLink, onContentUpdated, useRoute } from 'vuepress/client'
 import AdSlot from '../components/AdSlot.vue'
 import RgIcon from '../components/RgIcon.vue'
 import SiteFooter from '../components/SiteFooter.vue'
@@ -17,7 +17,6 @@ const locale = computed<Locale>(() => (zh.value ? 'zh' : 'en'))
 const groups = computed(() => GUIDE_GROUPS[locale.value])
 const version = releases.version
 const issuesUrl = 'https://github.com/yisier/rustgrid/issues'
-const homeHref = computed(() => withBase(zh.value ? '/zh/' : '/'))
 
 const normalizedRoute = computed(() => normalizePath(route.path))
 const flatItems = computed(() =>
@@ -251,8 +250,6 @@ watch(tocItems, () => {
 
       <main class="rg-docs__main">
         <nav class="rg-breadcrumb" :aria-label="zh ? '面包屑导航' : 'Breadcrumb'">
-          <a :href="homeHref">{{ zh ? '首页' : 'Home' }}</a>
-          <RgIcon name="chevron-right" :size="11" />
           <span>{{ currentGroup?.text ?? (zh ? '指南' : 'Guide') }}</span>
           <template v-if="currentItem">
             <RgIcon name="chevron-right" :size="11" />

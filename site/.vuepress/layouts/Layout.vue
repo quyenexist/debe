@@ -1,27 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { usePageData, usePageFrontmatter } from 'vuepress/client'
+import { ref, watch } from 'vue'
+import { usePageData } from 'vuepress/client'
 import SiteHeader from '../components/SiteHeader.vue'
 import DocsLayout from './DocsLayout.vue'
-import HomeLayout from './HomeLayout.vue'
 
 const page = usePageData()
-const frontmatter = usePageFrontmatter()
-
-const isHome = computed(() => frontmatter.value.home === true)
-const homeMenuOpen = ref(false)
-const docsSidebarOpen = ref(false)
-
-const menuOpen = computed(() => (isHome.value ? homeMenuOpen.value : docsSidebarOpen.value))
-
-function toggleMenu(): void {
-  if (isHome.value) homeMenuOpen.value = !homeMenuOpen.value
-  else docsSidebarOpen.value = !docsSidebarOpen.value
-}
+const menuOpen = ref(false)
 
 function closeMenus(): void {
-  homeMenuOpen.value = false
-  docsSidebarOpen.value = false
+  menuOpen.value = false
 }
 
 watch(
@@ -33,12 +20,11 @@ watch(
 <template>
   <div class="rg-site">
     <SiteHeader
-      :is-home="isHome"
+      :standalone="false"
       :menu-open="menuOpen"
-      @toggle-menu="toggleMenu"
+      @toggle-menu="menuOpen = !menuOpen"
       @close-menu="closeMenus"
     />
-    <HomeLayout v-if="isHome" />
-    <DocsLayout v-else :sidebar-open="docsSidebarOpen" @close-sidebar="closeMenus" />
+    <DocsLayout :sidebar-open="menuOpen" @close-sidebar="closeMenus" />
   </div>
 </template>
