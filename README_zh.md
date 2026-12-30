@@ -18,7 +18,7 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
       <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img1_cn.png">
         <img src="docs/img/img1_cn.png" width="400" alt="连接树与对象列表">
       </a>
-      <p align="center"><b>1.</b> 连接树与对象列表<br>—— 分组、搜索与环境色</p>
+      <p align="center"><b>1.</b> 连接树与对象列表<br>—— 分组、搜索、行数与数据长度</p>
     </td>
     <td width="50%">
       <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img2_cn.png">
