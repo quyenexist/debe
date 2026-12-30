@@ -6,6 +6,7 @@ members = [
     "crates/rustgrid-export",
     "crates/rustgrid-import",
     "crates/rustgrid-mysql",
+    "crates/rustgrid-mcp",
     "crates/rustgrid-sqlite",
     "crates/rustgrid-sqlserver",
     "crates/rustgrid-postgresql",
