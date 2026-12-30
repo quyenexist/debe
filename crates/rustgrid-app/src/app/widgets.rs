@@ -185,6 +185,12 @@ impl AppView {
                     .child(PopupMenuItem::separator())
                     .child(self.manage_group_submenu_item(index, window, cx));
 
+                if let Some(node) = self.connections.get(index)
+                    && rustgrid_config::mcp::supported(&node.profile)
+                {
+                    items = items.child(self.mcp_item(node, cx));
+                }
+
                 // Creating a database and refreshing the list both need a live connection, but stay
                 // visible (greyed out) when disconnected. Engines without database management
                 // (SQLite) do not show the create item at all; a document store's dialog asks for

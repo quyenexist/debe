@@ -198,6 +198,7 @@ impl AppView {
                     grid.update(cx, |grid, cx| grid.delete_rows(rows, cx));
                 }
             }
+            DeleteConfirm::EnableMcp { id, .. } => self.change_mcp(&id, true, cx),
             DeleteConfirm::Connection { index } => self.delete_connection(index, cx),
             DeleteConfirm::Group { id } => self.delete_group(id, cx),
             DeleteConfirm::Database {

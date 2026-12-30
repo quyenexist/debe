@@ -2384,6 +2384,8 @@ struct SortRuleDrag {
 enum DeleteConfirm {
     /// Delete the selected rows of a grid.
     Rows { grid_id: u64, rows: Vec<usize> },
+    /// The generic confirmation dialog also guards sharing a saved profile.
+    EnableMcp { id: String, name: String },
     /// Delete a connection (and its open grids/query tabs).
     Connection { index: usize },
     /// Delete a connection-tree group (its connections are kept, only ungrouped).
@@ -3577,6 +3579,7 @@ mod info_pane;
 mod keymap;
 pub(crate) mod line_edit;
 mod list_ops;
+mod mcp;
 mod object_columns;
 mod objects;
 mod options;

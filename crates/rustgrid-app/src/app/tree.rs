@@ -355,6 +355,18 @@ impl AppView {
             return;
         }
 
+        let profile = &self.connections[index].profile;
+        if rustgrid_config::mcp::supported(profile)
+            && self
+                .config
+                .mcp_allowed()
+                .is_ok_and(|ids| ids.contains(&profile.id))
+            && self.config.set_mcp_access(&profile.id, false).is_err()
+        {
+            self.error_dialog = Some(t!("mcp.unavailable").to_string());
+            cx.notify();
+            return;
+        }
         self.disconnect(index, cx);
         let removed_id = self
             .connections

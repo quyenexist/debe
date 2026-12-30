@@ -156,6 +156,24 @@ impl AppView {
                 connection_transport_matches(node, &profile, &password, true)
                     && node.password_saved == password_saved
             });
+            // A grant for one endpoint must not follow an edited profile to another server.
+            if let Some(node) = self.connections.get(index)
+                && rustgrid_config::mcp::supported(&node.profile)
+                && (!connection_transport_matches(node, &profile, &password, false)
+                    || !password_saved)
+                && self
+                    .config
+                    .mcp_allowed()
+                    .is_ok_and(|ids| ids.contains(&node.profile.id))
+            {
+                if self.config.set_mcp_access(&node.profile.id, false).is_err() {
+                    self.editing = Some(index);
+                    self.test_status = TestStatus::Failed(t!("mcp.unavailable").to_string());
+                    cx.notify();
+                    return;
+                }
+                self.toast(ToastKind::Info, t!("mcp.disabled").to_string(), cx);
+            }
             let visible_databases_changed = self.connections.get(index).is_some_and(|node| {
                 node.profile.settings.visible_databases != profile.settings.visible_databases
             });

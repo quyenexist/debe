@@ -2642,6 +2642,11 @@ impl AppView {
                     t!("grid.delete_button", count = count).to_string(),
                 )
             }
+            Some(DeleteConfirm::EnableMcp { name, .. }) => (
+                t!("mcp.enable").to_string(),
+                t!("mcp.confirm", name = name.clone()).to_string(),
+                t!("mcp.allow").to_string(),
+            ),
             Some(DeleteConfirm::Connection { index }) => {
                 let name = self
                     .connections
