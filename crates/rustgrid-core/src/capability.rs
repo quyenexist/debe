@@ -39,6 +39,9 @@ pub enum DriverCapability {
     /// actions instead of letting the user stage edits the driver has to refuse; writes go
     /// through the SQL editor.
     ReadOnlyGrid,
+    /// The data grid can hold its writes in an open transaction until the user commits or rolls
+    /// back (see [`Connection::begin_transaction`](crate::Connection::begin_transaction)).
+    Transactions,
 }
 
 /// The set of capabilities an engine supports.

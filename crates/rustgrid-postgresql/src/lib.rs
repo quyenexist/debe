@@ -6,6 +6,7 @@ mod helpers;
 mod routine;
 mod schema;
 mod sequence;
+mod transaction;
 mod user;
 mod view;
 

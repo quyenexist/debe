@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use crate::transaction::PostgresGridTransaction;
 use async_trait::async_trait;
 use futures_util::TryStreamExt;
 use rustgrid_core::{
@@ -9,8 +10,8 @@ use rustgrid_core::{
     Error, ExtensionChange, ExtensionInfo, FilterNode, ObjectDump, ObjectKind, ObjectPrivilegeRow,
     PageRequest, PrivilegeCatalog, QueryResult, Result, RoutineDetails, RoutineEdit, RoutineInfo,
     RoutineKind, RowInsert, RowUpdate, ScriptSession, SequenceInfo, TableInfo, TablePage,
-    TableSchema, TableStatus, UserAccount, UserDetails, UserEdit, UserEditSection, ViewDetails,
-    ViewEdit,
+    TableSchema, TableStatus, Transaction, UserAccount, UserDetails, UserEdit, UserEditSection,
+    ViewDetails, ViewEdit,
 };
 use sqlx::postgres::{PgPool, PgPoolOptions};
 use sqlx::{AssertSqlSafe, Column, Either, Executor, Row, SqlSafeStr, Statement, TypeInfo};
@@ -77,7 +78,10 @@ pub struct PostgresConnection {
     /// The server's catalog shape, derived once from its `server_version_num`.
     features: CatalogFeatures,
     /// The tunnel forwarding this connection, kept alive for as long as the connection is.
-    _tunnel: Option<rustgrid_tunnel::Tunnel>,
+    _tunnel: Option<Arc<rustgrid_tunnel::Tunnel>>,
+    /// Set on a grid transaction's connection, where operations share one session and must not
+    /// interleave (see [`Self::transaction_guard`]).
+    transaction: Option<tokio::sync::Mutex<()>>,
 }
 
 impl PostgresConnection {
@@ -98,8 +102,46 @@ impl PostgresConnection {
             pool_options,
             schemas: Arc::new(tokio::sync::Mutex::new(HashMap::new())),
             features: CatalogFeatures::from_version_num(server_version_num),
-            _tunnel: tunnel,
+            _tunnel: tunnel.map(Arc::new),
+            transaction: None,
         }
+    }
+
+    /// Hold a grid transaction's session for one whole operation: a failed read rolls back to its
+    /// own savepoint, which would also undo a write that ran in between.
+    async fn transaction_guard(&self) -> Option<tokio::sync::MutexGuard<'_, ()>> {
+        match &self.transaction {
+            Some(lock) => Some(lock.lock().await),
+            None => None,
+        }
+    }
+
+    /// Run a read. PostgreSQL aborts the whole transaction on any error, so inside a grid
+    /// transaction a filter the server rejects must only undo itself, not the user's writes.
+    async fn guarded_read<T>(
+        &self,
+        database: &str,
+        read: impl Future<Output = Result<T>>,
+    ) -> Result<T> {
+        let Some(_guard) = self.transaction_guard().await else {
+            return read.await;
+        };
+        let pool = self.pool(Some(database)).await?;
+        sqlx::raw_sql("SAVEPOINT rustgrid_read")
+            .execute(&pool)
+            .await
+            .map_err(map_query_error)?;
+        let result = read.await;
+        let end = if result.is_ok() {
+            "RELEASE SAVEPOINT rustgrid_read"
+        } else {
+            "ROLLBACK TO SAVEPOINT rustgrid_read"
+        };
+        sqlx::raw_sql(end)
+            .execute(&pool)
+            .await
+            .map_err(map_query_error)?;
+        result
     }
 
     /// The catalog shape every module uses to pick a query the server understands.
@@ -331,6 +373,77 @@ impl PostgresConnection {
         let row = query.fetch_one(&pool).await.map_err(map_query_error)?;
         row.try_get::<i64, _>(0).map_err(map_query_error)
     }
+
+    async fn read_page(&self, database: &str, table: &str, page: PageRequest) -> Result<TablePage> {
+        let columns = self.columns(database, table).await?;
+        let (schema, bare) = self.resolve_object(database, table).await?;
+        let qualified = qualify(&schema, &bare);
+        let (where_clause, binds) = filter_clause(&page.filter, &columns);
+
+        let total_rows = if page.skip_total {
+            None
+        } else {
+            self.scalar_i64(
+                database,
+                &format!("SELECT count(*) FROM {qualified}{where_clause}"),
+                &binds,
+            )
+            .await
+            .ok()
+            .map(|value| value.max(0) as u64)
+        };
+
+        let relkind = self.relkind(database, &schema, &bare).await?;
+        let sql = build_fetch_page_sql(&qualified, &columns, &page, &where_clause, relkind);
+        let pool = self.pool(Some(database)).await?;
+        let mut query = sqlx::query(AssertSqlSafe(sql));
+        for bind in &binds {
+            query = query.bind(bind);
+        }
+        let rows = query.fetch_all(&pool).await.map_err(map_query_error)?;
+
+        let mut decoded = Vec::with_capacity(rows.len());
+        for row in &rows {
+            let mut values = Vec::with_capacity(columns.len());
+            for (index, column) in columns.iter().enumerate() {
+                let value = row
+                    .try_get::<Option<String>, _>(index)
+                    .unwrap_or(None)
+                    .map(|text| cell_from_format_type(&column.data_type, text))
+                    .unwrap_or(CellValue::Null);
+                values.push(value);
+            }
+            decoded.push(values);
+        }
+
+        Ok(TablePage {
+            columns,
+            rows: decoded,
+            page: page.page,
+            page_size: page.page_size,
+            total_rows,
+        })
+    }
+
+    async fn read_count(
+        &self,
+        database: &str,
+        table: &str,
+        filter: &[FilterNode],
+    ) -> Result<Option<u64>> {
+        let columns = self.columns(database, table).await?;
+        let (schema, bare) = self.resolve_object(database, table).await?;
+        let qualified = qualify(&schema, &bare);
+        let (where_clause, binds) = filter_clause(filter, &columns);
+        let total = self
+            .scalar_i64(
+                database,
+                &format!("SELECT count(*) FROM {qualified}{where_clause}"),
+                &binds,
+            )
+            .await?;
+        Ok(Some(total.max(0) as u64))
+    }
 }
 
 /// A pinned PostgreSQL session for running a script statement by statement (see
@@ -410,6 +523,31 @@ impl Connection for PostgresConnection {
             session.execute(&sql).await?;
         }
         Ok(Some(session))
+    }
+
+    async fn begin_transaction(&self, database: &str) -> Result<Option<Arc<dyn Transaction>>> {
+        let database = match database.trim() {
+            "" => self.default_database_name(),
+            database => database.to_string(),
+        };
+        let options = self.options.clone().database(&database);
+        let pool = crate::transaction::begin(self.pool_options.clone(), options.clone()).await?;
+        Ok(Some(Arc::new(PostgresGridTransaction {
+            connection: Arc::new(PostgresConnection {
+                options,
+                default_database: RwLock::new(database.clone()),
+                pools: Arc::new(tokio::sync::Mutex::new(HashMap::from([(
+                    database,
+                    pool.clone(),
+                )]))),
+                pool_options: self.pool_options.clone(),
+                schemas: Arc::clone(&self.schemas),
+                features: self.features,
+                _tunnel: self._tunnel.clone(),
+                transaction: Some(tokio::sync::Mutex::new(())),
+            }),
+            pool,
+        })))
     }
 
     async fn list_databases(&self) -> Result<Vec<DatabaseInfo>> {
@@ -557,54 +695,8 @@ impl Connection for PostgresConnection {
         table: &str,
         page: PageRequest,
     ) -> Result<TablePage> {
-        let columns = self.columns(database, table).await?;
-        let (schema, bare) = self.resolve_object(database, table).await?;
-        let qualified = qualify(&schema, &bare);
-        let (where_clause, binds) = filter_clause(&page.filter, &columns);
-
-        let total_rows = if page.skip_total {
-            None
-        } else {
-            self.scalar_i64(
-                database,
-                &format!("SELECT count(*) FROM {qualified}{where_clause}"),
-                &binds,
-            )
+        self.guarded_read(database, self.read_page(database, table, page))
             .await
-            .ok()
-            .map(|value| value.max(0) as u64)
-        };
-
-        let relkind = self.relkind(database, &schema, &bare).await?;
-        let sql = build_fetch_page_sql(&qualified, &columns, &page, &where_clause, relkind);
-        let pool = self.pool(Some(database)).await?;
-        let mut query = sqlx::query(AssertSqlSafe(sql));
-        for bind in &binds {
-            query = query.bind(bind);
-        }
-        let rows = query.fetch_all(&pool).await.map_err(map_query_error)?;
-
-        let mut decoded = Vec::with_capacity(rows.len());
-        for row in &rows {
-            let mut values = Vec::with_capacity(columns.len());
-            for (index, column) in columns.iter().enumerate() {
-                let value = row
-                    .try_get::<Option<String>, _>(index)
-                    .unwrap_or(None)
-                    .map(|text| cell_from_format_type(&column.data_type, text))
-                    .unwrap_or(CellValue::Null);
-                values.push(value);
-            }
-            decoded.push(values);
-        }
-
-        Ok(TablePage {
-            columns,
-            rows: decoded,
-            page: page.page,
-            page_size: page.page_size,
-            total_rows,
-        })
     }
 
     async fn count_rows(
@@ -613,24 +705,15 @@ impl Connection for PostgresConnection {
         table: &str,
         filter: &[FilterNode],
     ) -> Result<Option<u64>> {
-        let columns = self.columns(database, table).await?;
-        let (schema, bare) = self.resolve_object(database, table).await?;
-        let qualified = qualify(&schema, &bare);
-        let (where_clause, binds) = filter_clause(filter, &columns);
-        let total = self
-            .scalar_i64(
-                database,
-                &format!("SELECT count(*) FROM {qualified}{where_clause}"),
-                &binds,
-            )
-            .await?;
-        Ok(Some(total.max(0) as u64))
+        self.guarded_read(database, self.read_count(database, table, filter))
+            .await
     }
 
     async fn update_rows(&self, database: &str, table: &str, updates: &[RowUpdate]) -> Result<()> {
         if updates.is_empty() {
             return Ok(());
         }
+        let _guard = self.transaction_guard().await;
         let columns = self.columns(database, table).await?;
         let (schema, bare) = self.resolve_object(database, table).await?;
         let qualified = qualify(&schema, &bare);
@@ -677,6 +760,7 @@ impl Connection for PostgresConnection {
         if rows.is_empty() {
             return Ok(());
         }
+        let _guard = self.transaction_guard().await;
         let columns = self.columns(database, table).await?;
         let (schema, bare) = self.resolve_object(database, table).await?;
         let qualified = qualify(&schema, &bare);
@@ -749,6 +833,7 @@ impl Connection for PostgresConnection {
         if keys.is_empty() {
             return Ok(());
         }
+        let _guard = self.transaction_guard().await;
         let columns = self.columns(database, table).await?;
         let (schema, bare) = self.resolve_object(database, table).await?;
         let qualified = qualify(&schema, &bare);

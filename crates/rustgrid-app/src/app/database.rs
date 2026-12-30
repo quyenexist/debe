@@ -8,7 +8,33 @@ enum DbOp {
 }
 
 impl AppView {
+    /// Close a database, asking first when one of its grids holds uncommitted saves.
     pub(super) fn close_database(
+        &mut self,
+        connection_index: usize,
+        database_index: usize,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if let Some(connection) = self.connection_arc(connection_index)
+            && let Some(database) = self.database_name(connection_index, database_index)
+            && self.grids.iter().any(|grid| {
+                let grid = grid.read(cx);
+                grid.uncommitted_writes() > 0
+                    && grid.state.database == database
+                    && Arc::ptr_eq(&grid.state.connection, &connection)
+            })
+        {
+            self.unsaved_confirm = Some(PendingAction::CloseDatabase {
+                connection_index,
+                database_index,
+            });
+            cx.notify();
+            return;
+        }
+        self.close_database_now(connection_index, database_index, cx);
+    }
+
+    pub(super) fn close_database_now(
         &mut self,
         connection_index: usize,
         database_index: usize,

@@ -181,6 +181,7 @@ impl GridView {
                 None,
                 cx.listener(|this, _event, _window, cx| this.open_grid_export(cx)),
             ))
+            .children(self.transaction_tool_items(cx))
             .when(self.document_view_available(), |bar| {
                 bar.child(div().flex_1().min_w(px(0.0)))
                     .child(self.render_document_view_switch(cx))

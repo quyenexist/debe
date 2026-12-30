@@ -1,4 +1,5 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 
@@ -306,6 +307,27 @@ impl UserEditorSpec {
     }
 }
 
+/// An open database transaction (see [`Connection::begin_transaction`]). Dropping it without a
+/// commit closes the session, so the server rolls the writes back.
+#[async_trait]
+pub trait Transaction: Send + Sync {
+    /// A connection whose every read and write runs inside this transaction. If the server ends
+    /// the session, its operations fail: they never reconnect outside the transaction.
+    fn connection(&self) -> Arc<dyn Connection>;
+
+    /// Whether the session is still held. Once it is lost the server has rolled the writes back,
+    /// and only [`Self::rollback`] is useful.
+    fn is_open(&self) -> bool;
+
+    /// Make the writes permanent. An error leaves the transaction open for a rollback, and is
+    /// also returned when the server already rolled the transaction back by itself.
+    async fn commit(&self) -> Result<()>;
+
+    /// Undo the writes and release the session. The session is released even on an error, which
+    /// makes the server roll back too.
+    async fn rollback(&self) -> Result<()>;
+}
+
 /// One pinned database session for running a SQL script statement by statement.
 ///
 /// [`Connection::execute_query`] may borrow a different pooled connection on each call, so a
@@ -531,6 +553,13 @@ pub trait Connection: Send + Sync {
         _schema: Option<&str>,
     ) -> Result<Option<Box<dyn ScriptSession>>> {
         self.script_session(database).await
+    }
+
+    /// Open a transaction on a session of its own for `database`, so several grid saves can be
+    /// committed or rolled back together. `None` when this engine or server cannot hold one (see
+    /// [`DriverCapability::Transactions`](crate::DriverCapability::Transactions)).
+    async fn begin_transaction(&self, _database: &str) -> Result<Option<Arc<dyn Transaction>>> {
+        Ok(None)
     }
 
     /// Create a database with the given engine-agnostic options. Fields the engine does not use

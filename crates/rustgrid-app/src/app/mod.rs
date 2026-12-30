@@ -2086,6 +2086,10 @@ struct GridView {
     /// Down on the last row while its changes were being saved: open a new row in this column
     /// once the saved page has reloaded (the reload drops pending rows).
     open_row_after_save: Option<usize>,
+    /// The open manual transaction; rows are read and written through it (`data_connection`).
+    transaction: Option<grid_transaction::GridTransaction>,
+    /// Commit was pressed with staged edits: commit once they are saved.
+    commit_after_save: bool,
     /// The open drop-down of an `ENUM` cell being edited: `(row, col, highlighted member)`.
     enum_menu: Option<(usize, usize, usize)>,
     date_picker: Option<DatePicker>,
@@ -2559,6 +2563,13 @@ enum PendingAction {
     Disconnect { index: usize },
     /// Disconnect several connections at once (the tree's multi-selection).
     DisconnectMany { indexes: Vec<usize> },
+    /// Close the table grid whose open transaction would be rolled back.
+    CloseGrid { grid_id: u64 },
+    /// Close a database in the tree, along with grids holding an open transaction.
+    CloseDatabase {
+        connection_index: usize,
+        database_index: usize,
+    },
     /// Close the query tab at `index`.
     CloseQuery { index: usize },
     /// Close the table designer at `index`.
@@ -3578,6 +3589,7 @@ mod grid_key;
 mod grid_menu;
 mod grid_scroll;
 mod grid_toolbar;
+mod grid_transaction;
 mod grid_value;
 mod grid_view;
 mod grid_where;

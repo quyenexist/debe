@@ -360,7 +360,7 @@ impl AppView {
     pub(super) fn close_tab(&mut self, target: TabTarget, cx: &mut Context<'_, Self>) {
         self.tab_menu = None;
         match target {
-            TabTarget::Grid(index) => self.close_grid(index, cx),
+            TabTarget::Grid(index) => self.request_close_grid(index, cx),
             TabTarget::Query(index) => self.close_query(index, cx),
             TabTarget::Design(index) => self.close_design(index, cx),
         }

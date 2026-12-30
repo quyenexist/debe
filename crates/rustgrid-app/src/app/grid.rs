@@ -110,6 +110,20 @@ impl AppView {
             .map(|grid| grid.read(cx).state.id)
     }
 
+    /// Close a grid tab, asking first when that would roll back saves it has not committed.
+    pub(super) fn request_close_grid(&mut self, index: usize, cx: &mut Context<'_, Self>) {
+        let Some(grid) = self.grids.get(index).map(|grid| grid.read(cx)) else {
+            return;
+        };
+        if grid.uncommitted_writes() > 0 {
+            let grid_id = grid.state.id;
+            self.unsaved_confirm = Some(PendingAction::CloseGrid { grid_id });
+            cx.notify();
+            return;
+        }
+        self.close_grid(index, cx);
+    }
+
     pub(super) fn close_grid(&mut self, index: usize, cx: &mut Context<'_, Self>) {
         if index >= self.grids.len() {
             return;
@@ -576,7 +590,7 @@ impl GridView {
         self.fill_drag = None;
         self.find.dirty = true;
 
-        let connection = self.state.connection.clone();
+        let connection = self.data_connection();
         let database = self.state.database.clone();
         let table = self.state.table.clone();
         let page_index = self.state.page_index;
@@ -741,7 +755,7 @@ impl GridView {
                         }
                     }
                     Err(error) => {
-                        grid.state.error = Some(error.to_string());
+                        grid.state.error = Some(grid.transaction_error(error.to_string()));
                     }
                 }
                 grid.sync_page_input(cx);

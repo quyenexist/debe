@@ -10,9 +10,9 @@ use rustgrid_core::{
     FilterOperator, ForeignKeyDef, IndexColumnDef, IndexDef, ObjectDump, ObjectKind,
     ObjectPrivilegeRow, PageRequest, PrivilegeCatalog, QueryResult, Result, RoutineDetails,
     RoutineEdit, RoutineInfo, RoutineKind, RowInsert, RowUpdate, ScriptSession, SequenceInfo,
-    TableInfo, TableOptions, TablePage, TableSchema, TableStatus, TriggerDef, UserAccount,
-    UserDetails, UserEdit, ViewDetails, ViewEdit, format_member_list, is_member_list_type,
-    is_numeric_literal, is_numeric_type, parse_member_list,
+    TableInfo, TableOptions, TablePage, TableSchema, TableStatus, Transaction, TriggerDef,
+    UserAccount, UserDetails, UserEdit, ViewDetails, ViewEdit, format_member_list,
+    is_member_list_type, is_numeric_literal, is_numeric_type, parse_member_list,
 };
 use sqlx::mysql::{MySqlColumn, MySqlRow};
 use sqlx::{
@@ -23,6 +23,7 @@ use sqlx::{MySql, MySqlConnection, MySqlPool, pool::PoolConnection};
 
 use crate::driver::is_unknown_system_variable;
 use crate::engine::Engine;
+use crate::transaction::MySqlGridTransaction;
 
 pub struct MysqlConnection {
     pub(crate) pool: MySqlPool,
@@ -62,7 +63,7 @@ pub struct MysqlConnection {
     /// literal names, or the classic `SHOW` statements, exactly as Navicat does.
     legacy_catalog: Arc<AtomicBool>,
     /// The tunnel forwarding this connection, kept alive for as long as the connection is.
-    _tunnel: Option<rustgrid_tunnel::Tunnel>,
+    _tunnel: Option<Arc<rustgrid_tunnel::Tunnel>>,
     /// The configured per-statement timeout in seconds, when the session applied one. A full-table
     /// backup suspends it while streaming rows, so the server does not cut the dump off mid-stream.
     query_timeout: Option<u64>,
@@ -87,7 +88,7 @@ impl MysqlConnection {
             needs_database,
             catalog_via_show: AtomicBool::new(false),
             legacy_catalog,
-            _tunnel: tunnel,
+            _tunnel: tunnel.map(Arc::new),
             query_timeout,
         }
     }
@@ -984,6 +985,32 @@ impl Connection for MysqlConnection {
                 .map_err(map_query_error)?;
         }
         Ok(Some(Box::new(MySqlScriptSession { connection })))
+    }
+
+    /// StarRocks has no such transactions, and a proxy session on the text protocol writes without
+    /// a savepoint (and may route statements to several servers), so neither offers one.
+    async fn begin_transaction(&self, _database: &str) -> Result<Option<Arc<dyn Transaction>>> {
+        if self.engine == Engine::StarRocks || self.text_protocol() || self.needs_database() {
+            return Ok(None);
+        }
+        let options = self.pool.connect_options().as_ref().clone();
+        let pool = crate::transaction::begin(self.pool.options().clone(), options).await?;
+        let flag = |value: &AtomicBool| AtomicBool::new(value.load(Ordering::Relaxed));
+        Ok(Some(Arc::new(MySqlGridTransaction {
+            connection: Arc::new(MysqlConnection {
+                pool: pool.clone(),
+                engine: self.engine,
+                generation_expression: flag(&self.generation_expression),
+                referential_constraints: flag(&self.referential_constraints),
+                text_protocol: Arc::clone(&self.text_protocol),
+                needs_database: Arc::clone(&self.needs_database),
+                catalog_via_show: flag(&self.catalog_via_show),
+                legacy_catalog: Arc::clone(&self.legacy_catalog),
+                _tunnel: self._tunnel.clone(),
+                query_timeout: self.query_timeout,
+            }),
+            pool,
+        })))
     }
 
     async fn list_databases(&self) -> Result<Vec<DatabaseInfo>> {

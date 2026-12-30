@@ -1,12 +1,14 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use crate::transaction::SqliteGridTransaction;
 use async_trait::async_trait;
 use rustgrid_core::{
     BackupObjectKind, CellValue, ColumnDef, ColumnInfo, Connection, DatabaseInfo, DatabaseOptions,
     DriverId, Error, FilterCondition, FilterConjunction, FilterNode, FilterOperator, ForeignKeyDef,
     IndexColumnDef, IndexDef, ObjectDump, ObjectKind, PageRequest, QueryResult, Result, RowInsert,
     RowUpdate, ScriptSession, TableInfo, TableOptions, TablePage, TableSchema, TableStatus,
-    TriggerDef, ViewDetails, ViewEdit, ViewInfo,
+    Transaction, TriggerDef, ViewDetails, ViewEdit, ViewInfo,
 };
 use sqlx::error::DatabaseError;
 use sqlx::sqlite::{SqliteColumn, SqliteRow};
@@ -190,6 +192,15 @@ impl Connection for SqliteConnection {
     ) -> Result<Option<Box<dyn ScriptSession>>> {
         let connection = self.pool.acquire().await.map_err(map_query_error)?;
         Ok(Some(Box::new(SqliteScriptSession { connection })))
+    }
+
+    async fn begin_transaction(&self, _database: &str) -> Result<Option<Arc<dyn Transaction>>> {
+        let options = self.pool.connect_options().as_ref().clone();
+        let pool = crate::transaction::begin(self.pool.options().clone(), options).await?;
+        Ok(Some(Arc::new(SqliteGridTransaction {
+            connection: Arc::new(SqliteConnection::new(pool.clone())),
+            pool,
+        })))
     }
 
     async fn list_databases(&self) -> Result<Vec<DatabaseInfo>> {
@@ -1995,7 +2006,7 @@ async fn restore_object_on(
     result
 }
 
-fn map_query_error(error: sqlx::Error) -> Error {
+pub(crate) fn map_query_error(error: sqlx::Error) -> Error {
     if let sqlx::Error::Database(database_error) = &error
         && let Some(sqlite_error) = database_error.try_downcast_ref::<sqlx::sqlite::SqliteError>()
     {

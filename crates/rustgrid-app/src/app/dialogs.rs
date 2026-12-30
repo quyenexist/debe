@@ -580,8 +580,10 @@ impl AppView {
 
     /// Opens the "discard unsaved changes?" confirmation.
     fn open_unsaved_dialog(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        let message = self.unsaved_message(cx);
         let app = cx.entity();
         window.open_dialog(cx, move |dialog, _window, cx| {
+            let message = message.clone();
             let theme = app.read(cx).theme;
             let on_ok = app.downgrade();
             let on_cancel = app.downgrade();
@@ -592,7 +594,7 @@ impl AppView {
                 .entrance(DIALOG_ENTRANCE)
                 .title(t!("unsaved.title").to_string())
                 .centered()
-                .content(|content, _window, _cx| content.child(t!("unsaved.message").to_string()))
+                .content(move |content, _window, _cx| content.child(message.clone()))
                 .footer(
                     div()
                         .flex()
@@ -641,6 +643,28 @@ impl AppView {
         });
     }
 
+    /// What the pending action would lose: staged edits, or saves in an open transaction.
+    fn unsaved_message(&self, cx: &App) -> String {
+        let closes_grids = !matches!(
+            self.unsaved_confirm,
+            Some(
+                PendingAction::GridDiscard { .. }
+                    | PendingAction::CloseQuery { .. }
+                    | PendingAction::CloseDesign { .. }
+            )
+        );
+        let rolls_back = closes_grids
+            && self
+                .grids
+                .iter()
+                .any(|grid| grid.read(cx).uncommitted_writes() > 0);
+        if rolls_back {
+            t!("unsaved.transaction").to_string()
+        } else {
+            t!("unsaved.message").to_string()
+        }
+    }
+
     /// Cancel the pending "discard unsaved changes?" confirmation.
     pub(super) fn cancel_unsaved(&mut self, cx: &mut Context<'_, Self>) {
         self.unsaved_confirm = None;
@@ -662,7 +686,7 @@ impl AppView {
             || self.designs.iter().any(|design| design.read(cx).dirty)
             || self.grids.iter().any(|grid| {
                 let grid = grid.read(cx);
-                !grid.state.edits.is_empty() || !grid.inserts.is_empty()
+                grid.has_pending_edits() || grid.uncommitted_writes() > 0
             })
     }
 
@@ -674,7 +698,7 @@ impl AppView {
         self.grids.iter().any(|grid| {
             let grid = grid.read(cx);
             Arc::ptr_eq(&grid.state.connection, &connection)
-                && (!grid.state.edits.is_empty() || !grid.inserts.is_empty())
+                && (grid.has_pending_edits() || grid.uncommitted_writes() > 0)
         }) || self.designs.iter().any(|design| {
             let design = design.read(cx);
             Arc::ptr_eq(&design.connection, &connection) && design.dirty
@@ -766,6 +790,19 @@ impl AppView {
             }
             PendingAction::Disconnect { index } => self.disconnect(index, cx),
             PendingAction::DisconnectMany { indexes } => self.disconnect_many(indexes, cx),
+            PendingAction::CloseGrid { grid_id } => {
+                if let Some(index) = self
+                    .grids
+                    .iter()
+                    .position(|grid| grid.read(cx).state.id == grid_id)
+                {
+                    self.close_grid(index, cx);
+                }
+            }
+            PendingAction::CloseDatabase {
+                connection_index,
+                database_index,
+            } => self.close_database_now(connection_index, database_index, cx),
             PendingAction::CloseQuery { index } => self.close_query_now(index, cx),
             PendingAction::CloseDesign { index } => self.close_design_now(index, cx),
             PendingAction::CloseAllTabs => self.close_all_tabs_now(cx),

@@ -205,7 +205,9 @@ impl GridView {
             return;
         }
 
-        let connection = self.state.connection.clone();
+        // When the updates fail, the inserts written just before them stay in the transaction.
+        let two_steps = !inserts.is_empty() && !updates.is_empty();
+        let connection = self.data_connection();
         let database = self.state.database.clone();
         let table = self.state.table.clone();
         let runtime = self.runtime.clone();
@@ -237,17 +239,29 @@ impl GridView {
                 grid.busy = None;
                 match result {
                     Ok(()) => {
-                        if notify_saved {
+                        grid.note_transaction_write();
+                        if std::mem::take(&mut grid.commit_after_save) {
+                            // The commit reloads the page, which also drops the staged edits.
+                            grid.end_transaction(true, cx);
+                            return;
+                        }
+                        // In a transaction the Commit button counts the save; a toast would cover it.
+                        if notify_saved && grid.transaction.is_none() {
                             grid.show_toast(ToastKind::Success, t!("grid.saved").to_string(), cx);
                         }
                         grid.reload_after_write(cx);
                     }
                     Err(error) => {
                         grid.open_row_after_save = None;
+                        grid.commit_after_save = false;
+                        if two_steps {
+                            grid.note_transaction_write();
+                        }
                         let message = match error {
                             Error::Query(text) => text,
                             other => other.to_string(),
                         };
+                        let message = grid.transaction_error(message);
                         grid.state.error = Some(message.clone());
                         grid.show_error(message, cx);
                         cx.notify();
@@ -395,7 +409,7 @@ impl GridView {
         self.load_epoch = self.load_epoch.wrapping_add(1);
         cx.notify();
 
-        let connection = self.state.connection.clone();
+        let connection = self.data_connection();
         let database = self.state.database.clone();
         let table = self.state.table.clone();
         let runtime = self.runtime.clone();
@@ -415,6 +429,7 @@ impl GridView {
                 grid.busy = None;
                 match result {
                     Ok(()) => {
+                        grid.note_transaction_write();
                         grid.show_toast(
                             ToastKind::Success,
                             t!("grid.deleted_rows", count = delete_count).to_string(),
@@ -428,6 +443,7 @@ impl GridView {
                             Error::Query(text) => text,
                             other => other.to_string(),
                         };
+                        let message = grid.transaction_error(message);
                         grid.state.error = Some(message.clone());
                         grid.show_error(message, cx);
                         cx.notify();

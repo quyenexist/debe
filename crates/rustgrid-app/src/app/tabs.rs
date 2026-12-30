@@ -747,7 +747,7 @@ impl TabBar {
             .on_mouse_down(
                 MouseButton::Middle,
                 cx.listener(move |_this, _event, _window, cx| {
-                    let _ = middle.update(cx, |app, cx| app.close_grid(index, cx));
+                    let _ = middle.update(cx, |app, cx| app.request_close_grid(index, cx));
                 }),
             )
             .child(tree_icon(icon, icon_color))
@@ -771,7 +771,7 @@ impl TabBar {
                     .hover(move |style| style.bg(rgb(theme.button_hover_bg)))
                     .on_click(cx.listener(move |_this, _event, _window, cx| {
                         cx.stop_propagation();
-                        let _ = close.update(cx, |app, cx| app.close_grid(index, cx));
+                        let _ = close.update(cx, |app, cx| app.request_close_grid(index, cx));
                     }))
                     .child("✕"),
             )

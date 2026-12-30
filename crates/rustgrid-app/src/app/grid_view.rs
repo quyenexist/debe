@@ -143,6 +143,8 @@ impl GridView {
             new_row_columns: None,
             new_row_columns_loading: false,
             open_row_after_save: None,
+            transaction: None,
+            commit_after_save: false,
             enum_menu: None,
             date_picker: None,
             key_string_format: KeyStringFormat::Raw,
