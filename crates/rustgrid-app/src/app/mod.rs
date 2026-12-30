@@ -154,6 +154,7 @@ gpui::actions!(
     workspace,
     [
         WorkspaceSearch,
+        ShowQueryHistory,
         NewQueryTab,
         CloseActiveTab,
         CloseOtherTabs,
@@ -2513,6 +2514,7 @@ enum TableOperation {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum DialogKind {
     WorkspaceSearch,
+    QueryHistory,
     DbDialog,
     DatabaseRemark,
     Schema,
@@ -3170,6 +3172,7 @@ pub struct AppView {
     dialog_focus_done: bool,
     /// The kind of dialog last opened through `Root`, if any.
     workspace_search: Option<workspace_search::Search>,
+    query_history: Option<query_history::QueryHistory>,
     opened_dialog: Option<DialogKind>,
     /// Shared text-selection handle for every `[Msg]` log view (backup/restore/extract/dump/run
     /// SQL). One handle per window is enough — only one log is on screen at a time — and reusing it
@@ -3606,6 +3609,7 @@ mod options;
 mod privilege_manager;
 mod query;
 mod query_editor;
+mod query_history;
 mod query_view;
 pub(crate) mod redis_lex;
 mod routine;
@@ -3911,6 +3915,10 @@ impl AppView {
             let weak = cx.weak_entity();
             (**cx).on_action(move |_: &WorkspaceSearch, cx: &mut App| {
                 let _ = weak.update(cx, |app, cx| app.show_workspace_search(cx));
+            });
+            let weak = cx.weak_entity();
+            (**cx).on_action(move |_: &ShowQueryHistory, cx: &mut App| {
+                let _ = weak.update(cx, |app, cx| app.show_query_history(cx));
             });
             let weak = cx.weak_entity();
             (**cx).on_action(move |_: &NewQueryTab, cx: &mut App| {
@@ -4305,6 +4313,7 @@ impl AppView {
             unsaved_confirm: None,
             dialog_focus_done: false,
             workspace_search: None,
+            query_history: None,
             opened_dialog: None,
             log_handle: gpui_kit::base::TextSelectionHandle::new(String::new(), cx),
             log_menu: None,

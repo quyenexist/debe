@@ -933,6 +933,21 @@ impl AppView {
             .unwrap_or(0);
         cx.notify();
 
+        let mut history = rustgrid_config::QueryHistoryEntry {
+            at: chrono::Utc::now().timestamp_millis(),
+            connection_id: self
+                .queries
+                .get(index)
+                .and_then(|tab| tab.connection_index)
+                .and_then(|index| self.connections.get(index))
+                .map(|node| node.profile.id.clone())
+                .unwrap_or_default(),
+            connection: connection_name.clone(),
+            database: database.clone(),
+            schema: tab_schema.clone(),
+            sql: original,
+            ..Default::default()
+        };
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
             let started = std::time::Instant::now();
@@ -1109,7 +1124,12 @@ impl AppView {
                 }
             }
 
+            history.elapsed_ms = elapsed.as_millis() as u64;
+            history.error = entries
+                .iter()
+                .find_map(|entry| entry.outcome.as_ref().err().cloned());
             let _ = this.update(cx, |view, cx| {
+                view.record_query_run(history);
                 view.apply_query_results(
                     index,
                     generation,
@@ -1226,6 +1246,13 @@ impl AppView {
         let max_statements = self.max_statements_per_run as usize;
         let stop_on_error = self.stop_on_error;
         let runtime = self.runtime.clone();
+        let mut history = rustgrid_config::QueryHistoryEntry {
+            at: chrono::Utc::now().timestamp_millis(),
+            connection: group_name.clone(),
+            group_id: Some(group_id),
+            sql: original.clone(),
+            ..Default::default()
+        };
 
         if let Some(tab) = self.queries.get_mut(index) {
             tab.running = true;
@@ -1524,10 +1551,19 @@ impl AppView {
                 });
             }
 
+            history.elapsed_ms = started.elapsed().as_millis() as u64;
             let _ = this.update(cx, |view, cx| {
                 if view.queries.get(index).map(|tab| tab.run_generation) != Some(generation) {
+                    view.record_query_run(history);
                     return;
                 }
+                // Each connection's page keeps its own error; the entry shows the first one.
+                history.error = view
+                    .queries
+                    .get(index)
+                    .and_then(|tab| tab.batch.as_ref())
+                    .and_then(|batch| batch.targets.iter().find_map(|target| target.error.clone()));
+                view.record_query_run(history);
                 if let Some(tab) = view.queries.get_mut(index) {
                     tab.running = false;
                     tab.run_started = None;

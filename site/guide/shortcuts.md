@@ -10,6 +10,7 @@ These are the built-in defaults. Every command can be searched and rebound in **
 | Run query | `Ctrl+R` |
 | Run selection | `Ctrl+Shift+R` or `Ctrl+Enter` |
 | Save query / designer / row form / Edit panel | `Ctrl+S` |
+| Query history | `Ctrl+Shift+H` |
 | SQL completion | `Ctrl+Space` (also opens automatically after a space following a clause keyword) |
 | Find | `Ctrl+F` |
 | Refresh page | `F5` |

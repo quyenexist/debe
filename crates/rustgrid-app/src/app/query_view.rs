@@ -80,6 +80,17 @@ impl AppView {
                     Some(QUERY_EDITOR_CONTEXT),
                 )),
             );
+        actions = actions
+            .child(toolbar_separator(theme))
+            .child(self.query_tool_button(
+                "query-history",
+                "icons/clock.svg",
+                t!("history.button").to_string(),
+                theme.text,
+                theme.text,
+                true,
+                cx.listener(|this, _event, _window, cx| this.show_query_history(cx)),
+            ));
         // Redis commands and MongoDB JSON commands are not SQL: there is nothing for 美化SQL to
         // format.
         if !key_value && !documents {

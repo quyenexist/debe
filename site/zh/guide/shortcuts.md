@@ -10,6 +10,7 @@
 | 运行查询 | `Ctrl+R` |
 | 运行选中部分 | `Ctrl+Shift+R` 或 `Ctrl+Enter` |
 | 保存查询 / 设计器 / 行表单 / 编辑面板 | `Ctrl+S` |
+| 查询历史 | `Ctrl+Shift+H` |
 | SQL 补全 | `Ctrl+Space`（在子句关键字后输入空格时也会自动打开） |
 | 查找 | `Ctrl+F` |
 | 刷新当前页 | `F5` |

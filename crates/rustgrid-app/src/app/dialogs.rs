@@ -95,6 +95,8 @@ impl AppView {
             Some(DialogKind::Confirm)
         } else if self.workspace_search.is_some() {
             Some(DialogKind::WorkspaceSearch)
+        } else if self.query_history.is_some() {
+            Some(DialogKind::QueryHistory)
         } else {
             None
         };
@@ -111,6 +113,7 @@ impl AppView {
 
         match desired {
             Some(DialogKind::WorkspaceSearch) => self.open_workspace_search(window, cx),
+            Some(DialogKind::QueryHistory) => self.open_query_history_dialog(window, cx),
             Some(DialogKind::DbDialog) => self.open_db_dialog(window, cx),
             Some(DialogKind::DatabaseRemark) => self.open_db_remark_dialog(window, cx),
             Some(DialogKind::Schema) => self.open_schema_dialog(window, cx),

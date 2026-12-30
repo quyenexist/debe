@@ -1,3 +1,4 @@
+mod history;
 pub mod mcp;
 mod secrets;
 pub mod transfer;
@@ -9,6 +10,8 @@ use std::path::{Path, PathBuf};
 use directories::ProjectDirs;
 use rustgrid_core::{ConnectionProfile, SavedBackup, SavedQuery, SavedTransfer};
 use serde::{Deserialize, Serialize};
+
+pub use history::QueryHistoryEntry;
 
 const CURRENT_VERSION: u32 = 3;
 /// Profiles written before this version carried the connection form's old pre-filled 30-second

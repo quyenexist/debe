@@ -11,6 +11,7 @@ pub(super) struct Search {
 #[derive(Clone)]
 enum Target {
     Query,
+    History,
     Options,
     Inspector,
     Section(MainTab),
@@ -161,6 +162,11 @@ impl AppView {
                 Target::Query,
             ),
             (
+                t!("history.title").to_string(),
+                "icons/clock.svg",
+                Target::History,
+            ),
+            (
                 t!("options.title").to_string(),
                 "icons/gear.svg",
                 Target::Options,
@@ -203,6 +209,7 @@ impl AppView {
         };
         match target.clone() {
             Target::Query => self.open_new_query(cx),
+            Target::History => self.show_query_history(cx),
             Target::Options => self.open_options(cx),
             Target::Inspector => self.toggle_inspector(cx),
             Target::Section(tab) => self.select_main_tab(tab, cx),

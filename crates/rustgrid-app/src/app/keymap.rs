@@ -33,10 +33,11 @@ use super::{
     QUERY_LIST_CONTEXT, QueryFocusSearch, Quit, ROW_FORM_CONTEXT, RefreshPage, RenameBackupFile,
     RenameQueryFile, RunQuery, RunSelectedQuery, SaveDesign, SaveQuery, SaveRowForm,
     SelectAllBackups, SelectAllOccurrences, SelectAllQueries, SelectAllStatusSql,
-    SelectAllTransfers, SwapLineUp, TRANSFER_LIST_CONTEXT, TREE_CONTEXT, ToggleComment,
-    TreeCollapse, TreeCopy, TreeDelete, TreeDesign, TreeDown, TreeEnd, TreeExpand, TreeFocusSearch,
-    TreeHome, TreeOpen, TreePageDown, TreePageUp, TreePaste, TreeRename, TreeSelectAll, TreeUp,
-    USER_LIST_CONTEXT, UndoDesign, UserFocusSearch, WORKSPACE_CONTEXT, WorkspaceSearch,
+    SelectAllTransfers, ShowQueryHistory, SwapLineUp, TRANSFER_LIST_CONTEXT, TREE_CONTEXT,
+    ToggleComment, TreeCollapse, TreeCopy, TreeDelete, TreeDesign, TreeDown, TreeEnd, TreeExpand,
+    TreeFocusSearch, TreeHome, TreeOpen, TreePageDown, TreePageUp, TreePaste, TreeRename,
+    TreeSelectAll, TreeUp, USER_LIST_CONTEXT, UndoDesign, UserFocusSearch, WORKSPACE_CONTEXT,
+    WorkspaceSearch,
 };
 
 /// Where a command lives, for grouping the 快捷键 page.
@@ -335,6 +336,14 @@ pub(super) const COMMANDS: &[Command] = &[
         "workspace.search",
         &["secondary-shift-p"],
         WorkspaceSearch
+    ),
+    nav_command!(
+        CommandGroup::General,
+        WORKSPACE_CONTEXT,
+        "general.query_history",
+        "history.title",
+        &["secondary-shift-h"],
+        ShowQueryHistory
     ),
     Command {
         id: "general.new_query",
