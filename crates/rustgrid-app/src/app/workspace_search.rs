@@ -90,7 +90,7 @@ impl AppView {
                 cx,
             )
             .on_change(Rc::new(move |text, _, cx| {
-                let _ = change.update(cx, |app, cx| app.search_workspace(&text, cx));
+                let _ = change.update(cx, |app, cx| app.search_workspace(text, cx));
             }))
             .on_arrow(Rc::new(move |down, _, cx| {
                 let _ = arrow.update(cx, |app, cx| {
