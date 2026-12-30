@@ -232,6 +232,7 @@ impl AppView {
         window.open_dialog(cx, move |dialog, _, _| {
             let owner = app.clone();
             let close = app.downgrade();
+            let choose = app.downgrade();
             dialog
                 .entrance(dialogs::DIALOG_ENTRANCE)
                 .centered()
@@ -274,6 +275,11 @@ impl AppView {
                         content.child(search.input.clone()).child(list)
                     })
                 })
+                // Enter reaches the dialog before the search box reports it, and would only close it.
+                .on_ok(move |_, _, cx| {
+                    let _ = choose.update(cx, |app, cx| app.choose_result(None, cx));
+                    false
+                })
                 .on_close(move |_, _, cx| {
                     let _ = close.update(cx, |app, cx| {
                         app.workspace_search = None;
@@ -281,5 +287,48 @@ impl AppView {
                     });
                 })
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use gpui::VisualTestContext;
+
+    #[gpui::test]
+    fn enter_runs_the_highlighted_result(cx: &mut gpui::TestAppContext) {
+        let root = std::env::temp_dir().join(format!(
+            "rustgrid-search-{}-{}",
+            std::process::id(),
+            crate::form::now_nanos()
+        ));
+        let app = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let config = Arc::new(ConfigStore::with_root(&root));
+            let registry = Arc::new(DriverRegistry::new());
+            cx.new(|cx| AppView::new(registry, config, Arc::new(Runtime::new()), cx))
+        });
+        let (handle, app) =
+            crate::app::open_test_window(cx, gpui::size(px(1000.), px(700.)), app.clone());
+        let mut cx = VisualTestContext::from_window(handle, cx);
+        app.update(&mut cx, |app, cx| app.show_workspace_search(cx));
+        for _ in 0..3 {
+            cx.run_until_parked();
+            cx.update(|window, cx| {
+                let _ = window.draw(cx);
+            });
+        }
+        cx.simulate_input(&t!("history.title"));
+        cx.simulate_keystrokes("enter");
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        app.update(&mut cx, |app, _| {
+            assert!(app.workspace_search.is_none());
+            assert!(app.query_history.is_some());
+            assert!(app.opened_dialog == Some(DialogKind::QueryHistory));
+        });
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
