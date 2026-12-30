@@ -5543,7 +5543,11 @@ mod log_selection_tests {
                 "log text should be selectable"
             );
         });
-        cx.simulate_keystrokes("ctrl-c");
+        cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+            "cmd-c"
+        } else {
+            "ctrl-c"
+        });
         let copied = cx
             .update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
             .unwrap_or_default();
