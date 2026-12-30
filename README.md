@@ -19,7 +19,7 @@ Click a screenshot to view it full size.
       <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img1_en.png">
         <img src="docs/img/img1_en.png" width="400" alt="Connection tree and object list">
       </a>
-      <p align="center"><b>1.</b> Connection tree &amp; object list<br>— groups, search, environment colours</p>
+      <p align="center"><b>1.</b> Connection tree &amp; object list<br>— groups, search, row counts and sizes</p>
     </td>
     <td width="50%">
       <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img2_en.png">
