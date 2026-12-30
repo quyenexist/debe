@@ -3,7 +3,8 @@
 <!--
   The macOS app bundle's Info.plist, filled in by the release workflow (see `.github/workflows/release.yml`):
   every version placeholder below is replaced with the tag's version. `CFBundleIdentifier` is the app's
-  stable LaunchServices identity, so it must never change: macOS keys permissions, window state and the
+  stable LaunchServices identity, so it must not change again
+  (DeBe moved off upstream's identifier once): macOS keys permissions, window state and the
   Dock's "keep in Dock" entry off it.
 -->
 <plist version="1.0">
@@ -17,7 +18,7 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.yisier.rustgrid</string>
+	<string>com.quyenexist.debe</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<!-- What the menu bar shows; without a bundle it falls back to the executable's file name. -->
@@ -39,6 +40,6 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>Apache-2.0 · https://github.com/yisier/rustgrid</string>
+	<string>Apache-2.0 · https://github.com/quyenexist/debe</string>
 </dict>
 </plist>

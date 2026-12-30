@@ -148,7 +148,7 @@ pub enum ConfigError {
     #[error("the new data directory must not be inside the current one, or contain it")]
     DataDirNested,
 
-    #[error("choose a directory outside the RustGrid configuration directory")]
+    #[error("choose a directory outside the DeBe configuration directory")]
     DataDirOutsideHome,
 }
 

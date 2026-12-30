@@ -360,7 +360,7 @@ impl Driver for SqlServerDriver {
         server.host(host);
         server.port(port.max(1));
         server.application_name(
-            option(config, "sqlserver.application_name").unwrap_or_else(|| "RustGrid".to_string()),
+            option(config, "sqlserver.application_name").unwrap_or_else(|| "DeBe".to_string()),
         );
         // `host\instance` names the instance for the prelogin handshake. SQL Browser resolution
         // is not compiled in, so a named instance must still be reached through its real TCP port.

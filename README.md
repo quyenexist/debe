@@ -9,8 +9,6 @@ MongoDB, built with **Rust + GPUI**. Its layout and interactions follow Navicat,
 nothing: the connection tree, object lists, toolbars and dialogs all behave the way you already
 expect.
 
-Documentation and screenshots: **<https://rustgrid.dev/>**
-
 ## Screenshots
 
 Click a screenshot to view it full size.
@@ -18,13 +16,13 @@ Click a screenshot to view it full size.
 <table>
   <tr>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img1_en.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img1_en.png">
         <img src="docs/img/img1_en.png" width="400" alt="Connection tree and object list">
       </a>
       <p align="center"><b>1.</b> Connection tree &amp; object list<br>— groups, search, environment colours</p>
     </td>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img2_en.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img2_en.png">
         <img src="docs/img/img2_en.png" width="400" alt="Table data grid and row form">
       </a>
       <p align="center"><b>2.</b> Table data grid &amp; row form<br>— in-place editing, JSON preview</p>
@@ -32,13 +30,13 @@ Click a screenshot to view it full size.
   </tr>
   <tr>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img3_en.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img3_en.png">
         <img src="docs/img/img3_en.png" width="400" alt="SQL editor and result grid">
       </a>
       <p align="center"><b>3.</b> SQL editor &amp; result grid<br>— highlighting, completion and editable results</p>
     </td>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img4_en.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img4_en.png">
         <img src="docs/img/img4_en.png" width="400" alt="Redis key browser">
       </a>
       <p align="center"><b>4.</b> Redis browser<br>— namespaces, key types, TTL and memory</p>
@@ -110,35 +108,22 @@ Click a screenshot to view it full size.
 - **MongoDB** — browse databases and collections, page and edit documents in the normal grid and
   row form (embedded documents open as JSON), and run JSON commands (`find`, `aggregate`, `count`,
   any `runCommand`) in query tabs.
-- **Options & updates** — light / dark / system themes, English / 简体中文 / 繁體中文 / 日本語 /
+- **Options** — light / dark / system themes, English / 简体中文 / 繁體中文 / 日本語 /
   한국어 / Русский, rebindable shortcuts, editor font / line numbers / word wrap / Ctrl + wheel
-  zoom, session restore, single-click mode, grid display options and a built-in self-updater.
+  zoom, session restore, single-click mode, grid display options.
 
 ## Install
 
-Download the portable archive for your platform from
-[GitHub Releases](https://github.com/yisier/rustgrid/releases).
-
-On Windows, [Scoop](https://scoop.sh/) installs DeBe and keeps it updated:
-
-```powershell
-scoop bucket add rustgrid https://github.com/yisier/scoop-rustgrid
-scoop install rustgrid
-```
-
-On macOS and Linux, [Homebrew](https://brew.sh/) does the same:
-
-```bash
-brew install yisier/rustgrid/rustgrid
-```
+DeBe has no published builds yet; build it from source as described below. Once there are any, they
+will be on [GitHub Releases](https://github.com/quyenexist/debe/releases).
 
 ## Build from source
 
 Prerequisite: Rust stable (edition 2024; the toolchain is pinned in `rust-toolchain.toml`).
 
 ```bash
-git clone https://github.com/yisier/rustgrid.git
-cd rustgrid
+git clone https://github.com/quyenexist/debe.git
+cd debe
 cargo run -p rustgrid-app
 ```
 
@@ -181,6 +166,8 @@ cargo run -p rustgrid-app
 Every release and what changed in it: [`CHANGELOG.md`](CHANGELOG.md) ([简体中文](CHANGELOG_zh.md)).
 
 ## License
+
+DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid) by yisier and contributors.
 
 Licensed under the **Apache License, Version 2.0**. Commercial use is permitted. See the
 [`LICENSE`](LICENSE) file for the full text.

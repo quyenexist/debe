@@ -54,12 +54,12 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "yisier"
-      VALUE "FileDescription", "RustGrid"
+      VALUE "CompanyName", "quyenexist"
+      VALUE "FileDescription", "DeBe"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "RustGrid"
       VALUE "OriginalFilename", "RustGrid.exe"
-      VALUE "ProductName", "RustGrid"
+      VALUE "ProductName", "DeBe"
       VALUE "ProductVersion", "{version}"
     END
   END

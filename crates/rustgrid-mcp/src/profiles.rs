@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 pub type Reply<T> = Result<T, String>;
 
 fn store() -> Reply<ConfigStore> {
-    ConfigStore::new().map_err(|_| "RustGrid directory unavailable".into())
+    ConfigStore::new().map_err(|_| "DeBe directory unavailable".into())
 }
 
 fn allowed(store: &ConfigStore) -> Reply<BTreeSet<String>> {
@@ -17,7 +17,7 @@ fn allowed(store: &ConfigStore) -> Reply<BTreeSet<String>> {
 fn supported(store: &ConfigStore) -> Reply<Vec<ConnectionProfile>> {
     let mut profiles = store
         .load_profiles()
-        .map_err(|_| "Cannot read RustGrid profiles")?;
+        .map_err(|_| "Cannot read DeBe profiles")?;
     profiles.retain(rustgrid_config::mcp::supported);
     Ok(profiles)
 }
@@ -47,7 +47,7 @@ pub fn resolve(id: &str, database: Option<String>) -> Reply<ConnectionConfig> {
         .load_secrets()
         .map_err(|_| "Cannot load saved credentials")?
         .remove(id)
-        .ok_or("Save the password in RustGrid first")?;
+        .ok_or("Save the password in DeBe first")?;
     let mut settings = p.settings;
     settings.init_sql.clear();
     settings.read_only = true;
@@ -77,7 +77,7 @@ pub fn admin(args: &[String]) -> Reply<()> {
     match args {
         [cmd] if cmd == "--profiles" => {
             let ids = allowed(&store)?;
-            println!("RustGrid directory: {}", store.root().display());
+            println!("DeBe directory: {}", store.root().display());
             for p in supported(&store)? {
                 println!(
                     "{}\t{}\t{:?}",

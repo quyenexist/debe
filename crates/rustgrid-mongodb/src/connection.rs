@@ -117,7 +117,7 @@ impl MongoConnection {
         let mut client_options = ClientOptions::parse(&uri)
             .await
             .map_err(|error| connect_error(error, &target_host, target_port))?;
-        client_options.app_name = Some("RustGrid".to_string());
+        client_options.app_name = Some("DeBe".to_string());
         if let Some(seconds) = options.connect_timeout {
             client_options.connect_timeout = Some(Duration::from_secs(seconds.max(1)));
         }
@@ -1415,7 +1415,7 @@ fn build_uri(
         ));
     }
     parameters.push("retryWrites=true".to_string());
-    parameters.push("appName=RustGrid".to_string());
+    parameters.push("appName=DeBe".to_string());
     uri.push('?');
     uri.push_str(&parameters.join("&"));
     uri
@@ -1476,7 +1476,7 @@ fn connect_error(error: MongoError, host: &str, port: u16) -> Error {
         // The patched driver accepts 4.2; name the requirement in the app's own words instead of
         // surfacing the driver's internal "Kind: Server at ..." framing.
         Error::Connection(format!(
-            "无法连接到 MongoDB {host}:{port}：服务端版本过低，RustGrid 需要 MongoDB 3.6 或更高版本。驱动信息：{text}"
+            "无法连接到 MongoDB {host}:{port}：服务端版本过低，DeBe 需要 MongoDB 3.6 或更高版本。驱动信息：{text}"
         ))
     } else {
         Error::Connection(format!("无法连接到 MongoDB {host}:{port}：{text}"))
@@ -1658,7 +1658,7 @@ mod tests {
         let uri = build_uri("db.local", 27017, "root", Some("secret"), "", &settings);
         assert_eq!(
             uri,
-            "mongodb://db.local:27017/?retryWrites=true&appName=RustGrid"
+            "mongodb://db.local:27017/?retryWrites=true&appName=DeBe"
         );
     }
 

@@ -16,7 +16,7 @@ const zh = computed(() => route.path === '/zh' || route.path.startsWith('/zh/'))
 const locale = computed<Locale>(() => (zh.value ? 'zh' : 'en'))
 const groups = computed(() => GUIDE_GROUPS[locale.value])
 const version = releases.version
-const issuesUrl = 'https://github.com/yisier/rustgrid/issues'
+const issuesUrl = 'https://github.com/quyenexist/debe/issues'
 
 const normalizedRoute = computed(() => normalizePath(route.path))
 const flatItems = computed(() =>

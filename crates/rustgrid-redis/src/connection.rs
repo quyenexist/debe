@@ -1915,7 +1915,7 @@ fn apply_order(
 
 fn collection_too_large(kind: &str, count: u64) -> Error {
     Error::Query(format!(
-        "this {kind} holds {count} entries; RustGrid shows at most {COLLECTION_FETCH_LIMIT}. Use a \
+        "this {kind} holds {count} entries; DeBe shows at most {COLLECTION_FETCH_LIMIT}. Use a \
          *SCAN command in a query tab to page through it."
     ))
 }

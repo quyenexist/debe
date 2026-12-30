@@ -221,12 +221,12 @@ impl std::fmt::Display for DataGripIssue {
             Self::InvalidSqlServerTcpPort => write!(f, "Invalid SQL Server JDBC TCP port."),
             Self::SqlServerNamedInstanceNeedsPort => write!(
                 f,
-                "A SQL Server named instance requires an explicit TCP port in RustGrid. Add the \
+                "A SQL Server named instance requires an explicit TCP port in DeBe. Add the \
                  instance's TCP port and import again."
             ),
             Self::UnsupportedOracleUrlParameters(protocol) => write!(
                 f,
-                "RustGrid cannot preserve Oracle JDBC {protocol} URL parameters."
+                "DeBe cannot preserve Oracle JDBC {protocol} URL parameters."
             ),
             Self::PostgresRequiresPemClientKey => write!(
                 f,
@@ -236,48 +236,42 @@ impl std::fmt::Display for DataGripIssue {
             Self::NonLocalSqliteFileUriAuthority => {
                 write!(
                     f,
-                    "RustGrid cannot preserve a non-local SQLite file URI authority."
+                    "DeBe cannot preserve a non-local SQLite file URI authority."
                 )
             }
             Self::UnsupportedSqliteFileUriMode => write!(
                 f,
-                "RustGrid only supports mode=ro and mode=rw in SQLite file URIs."
+                "DeBe only supports mode=ro and mode=rw in SQLite file URIs."
             ),
             Self::UnsupportedSqliteFileUriParameter => {
-                write!(
-                    f,
-                    "RustGrid cannot preserve this SQLite file URI parameter."
-                )
+                write!(f, "DeBe cannot preserve this SQLite file URI parameter.")
             }
             Self::InvalidSqliteFilename => {
-                write!(f, "RustGrid requires a valid on-disk SQLite filename.")
+                write!(f, "DeBe requires a valid on-disk SQLite filename.")
             }
             Self::InvalidJdbcUtf8 => write!(f, "invalid UTF-8 in JDBC URL"),
             Self::InvalidSqlServerBraceQuotedProperty => {
                 write!(f, "Invalid brace-quoted SQL Server JDBC property.")
             }
             Self::UnsupportedPostgresSslModeAllow => {
-                write!(f, "RustGrid cannot preserve PostgreSQL JDBC sslmode=allow.")
+                write!(f, "DeBe cannot preserve PostgreSQL JDBC sslmode=allow.")
             }
             Self::UnknownPostgresSslMode => write!(f, "unknown PostgreSQL JDBC sslmode"),
             Self::UnsupportedMariaDbSslModeAllow => {
-                write!(f, "RustGrid cannot preserve MariaDB JDBC sslMode=allow.")
+                write!(f, "DeBe cannot preserve MariaDB JDBC sslMode=allow.")
             }
             Self::UnknownMariaDbSslMode => write!(f, "unknown MariaDB JDBC sslMode"),
             Self::UnsupportedMariaDbCertTrust => write!(
                 f,
-                "RustGrid cannot preserve the custom MariaDB JDBC certificate trust settings."
+                "DeBe cannot preserve the custom MariaDB JDBC certificate trust settings."
             ),
             Self::UnknownMySqlSslMode => write!(f, "unknown MySQL JDBC sslMode"),
             Self::UnsupportedJtdsSslMode(mode) => {
-                write!(f, "RustGrid cannot preserve jTDS ssl={mode}.")
+                write!(f, "DeBe cannot preserve jTDS ssl={mode}.")
             }
             Self::UnknownJtdsSslMode => write!(f, "Unknown jTDS ssl mode."),
             Self::UnsupportedSqlServerEncryptStrict => {
-                write!(
-                    f,
-                    "RustGrid cannot preserve SQL Server JDBC encrypt=strict."
-                )
+                write!(f, "DeBe cannot preserve SQL Server JDBC encrypt=strict.")
             }
             Self::UnknownSqlServerEncryptValue => {
                 write!(f, "Unknown SQL Server JDBC encrypt value.")

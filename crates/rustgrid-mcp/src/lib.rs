@@ -175,7 +175,7 @@ impl Backend {
     async fn execute(&self, r: &Request) -> Reply<String> {
         use Tool::*;
         if r.is_gui() {
-            return Err("Open the RustGrid desktop build with local IPC support".into());
+            return Err("Open the DeBe desktop build with local IPC support".into());
         }
         if matches!(r.tool, ListConnections) {
             return profiles::list();

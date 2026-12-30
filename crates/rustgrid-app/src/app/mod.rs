@@ -5946,12 +5946,7 @@ fn install_editor_highlight_theme(theme: Theme, cx: &mut App) {
         HighlightTheme::default_light()
     };
     let mut highlight = (*highlight).clone();
-    highlight.name = if dark {
-        "RustGrid Dark"
-    } else {
-        "RustGrid Light"
-    }
-    .to_string();
+    highlight.name = if dark { "DeBe Dark" } else { "DeBe Light" }.to_string();
     highlight.appearance = if dark {
         ThemeMode::Dark
     } else {

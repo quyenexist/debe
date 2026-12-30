@@ -8,8 +8,6 @@ DeBe 是一款使用 **Rust + GPUI** 构建的跨平台（Windows / macOS / Linu
 MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat，连接树、对象列表、工具栏和弹窗都与你
 熟悉的操作一致，迁移毫无成本。
 
-文档与截图：**<https://rustgrid.dev/zh/>**
-
 ## 界面预览
 
 点击截图可查看原图。
@@ -17,13 +15,13 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
 <table>
   <tr>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img1_cn.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img1_cn.png">
         <img src="docs/img/img1_cn.png" width="400" alt="连接树与对象列表">
       </a>
       <p align="center"><b>1.</b> 连接树与对象列表<br>—— 分组、搜索与环境色</p>
     </td>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img2_cn.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img2_cn.png">
         <img src="docs/img/img2_cn.png" width="400" alt="表数据网格与行表单">
       </a>
       <p align="center"><b>2.</b> 表数据网格与行表单<br>—— 就地编辑、JSON 预览</p>
@@ -31,13 +29,13 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
   </tr>
   <tr>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img3_cn.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img3_cn.png">
         <img src="docs/img/img3_cn.png" width="400" alt="SQL 编辑器与结果网格">
       </a>
       <p align="center"><b>3.</b> SQL 编辑器与结果网格<br>—— 高亮、补全与可编辑结果</p>
     </td>
     <td width="50%">
-      <a href="https://github.com/yisier/rustgrid/raw/main/docs/img/img4_cn.png">
+      <a href="https://github.com/quyenexist/debe/raw/main/docs/img/img4_cn.png">
         <img src="docs/img/img4_cn.png" width="400" alt="Redis 键浏览器">
       </a>
       <p align="center"><b>4.</b> Redis 浏览器<br>—— 命名空间、键类型、TTL 与内存</p>
@@ -100,34 +98,22 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
 - **ClickHouse** — HTTP 连接（支持 TLS 与隧道），浏览数据库与 MergeTree 表/视图；数据网格只读（无唯一行标识），支持分页、筛选、排序与导出；SQL 编辑器在固定会话中执行多语句；导入可写入已有表；表设计器可编辑字段、默认值与注释。
 - **MongoDB** —— 浏览数据库与集合，用现有网格和行表单分页、编辑文档（嵌套文档以 JSON 打开），
   查询页直接运行 JSON 命令（`find`、`aggregate`、`count` 以及任意 `runCommand`）。
-- **选项与更新** —— 浅色 / 深色 / 跟随系统主题，英文 / 简体中文 / 繁體中文 / 日本語 / 한국어 /
+- **选项** —— 浅色 / 深色 / 跟随系统主题，英文 / 简体中文 / 繁體中文 / 日本語 / 한국어 /
   Русский，可自定义快捷键，编辑器字体 / 行号 / 自动换行 / Ctrl + 滚轮缩放，启动时恢复会话，
-  单击打开模式，网格显示选项，以及内置自动更新。
+  单击打开模式，以及网格显示选项。
 
 ## 安装
 
-从 [GitHub Releases](https://github.com/yisier/rustgrid/releases) 下载对应平台的便携压缩包。
-
-Windows 上可以使用 [Scoop](https://scoop.sh/) 安装并随版本更新：
-
-```powershell
-scoop bucket add rustgrid https://github.com/yisier/scoop-rustgrid
-scoop install rustgrid
-```
-
-macOS 和 Linux 上可以使用 [Homebrew](https://brew.sh/)：
-
-```bash
-brew install yisier/rustgrid/rustgrid
-```
+DeBe 目前还没有发布构建版本，请按下文从源码构建。发布后可从
+[GitHub Releases](https://github.com/quyenexist/debe/releases) 下载。
 
 ## 从源码构建
 
 前置要求：Rust stable（edition 2024，工具链已在 `rust-toolchain.toml` 中固定）。
 
 ```bash
-git clone https://github.com/yisier/rustgrid.git
-cd rustgrid
+git clone https://github.com/quyenexist/debe.git
+cd debe
 cargo run -p rustgrid-app
 ```
 

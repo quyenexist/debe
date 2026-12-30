@@ -340,9 +340,8 @@ impl AppView {
                 return;
             }
         };
-        let mut header = format!(
-            "-- RustGrid SQL dump\n-- Server: {connection_name}\n-- Database: {database}\n"
-        );
+        let mut header =
+            format!("-- DeBe SQL dump\n-- Server: {connection_name}\n-- Database: {database}\n");
         if let Some(schema) = &schema {
             header.push_str(&format!("-- Schema: {schema}\n"));
         }

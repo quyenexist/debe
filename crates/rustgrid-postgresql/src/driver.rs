@@ -241,7 +241,7 @@ impl PostgresDriver {
             .host(&host)
             .port(port)
             .username(&config.username)
-            .application_name("RustGrid");
+            .application_name("DeBe");
 
         if let Some(password) = &config.password {
             options = options.password(password);

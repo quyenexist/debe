@@ -8,7 +8,7 @@ withDefaults(defineProps<{ compact?: boolean }>(), { compact: false })
 const route = useRoute()
 const zh = computed(() => route.path === '/zh' || route.path.startsWith('/zh/'))
 
-const repoUrl = 'https://github.com/yisier/rustgrid'
+const repoUrl = 'https://github.com/quyenexist/debe'
 const releasesUrl = `${repoUrl}/releases`
 const issuesUrl = `${repoUrl}/issues`
 const licenseUrl = `${repoUrl}/blob/main/LICENSE`
