@@ -6058,6 +6058,19 @@ fn sync_kit_theme(theme: Theme, cx: &mut App) {
         kit.colors.primary_foreground = rgb(theme.on_primary).into();
         kit.colors.primary_hover = rgb(theme.primary_hover).into();
         kit.colors.primary_active = rgb(theme.primary_pressed).into();
+        // The kit resolves these from its own neutral primary when it loads a theme file; they do
+        // not follow later edits of `primary`, so each one is set here or it stays black.
+        kit.colors.button_primary = rgb(theme.primary).into();
+        kit.colors.button_primary_foreground = rgb(theme.on_primary).into();
+        kit.colors.button_primary_hover = rgb(theme.primary_hover).into();
+        kit.colors.button_primary_active = rgb(theme.primary_pressed).into();
+        kit.colors.sidebar_primary = rgb(theme.primary).into();
+        kit.colors.sidebar_primary_foreground = rgb(theme.on_primary).into();
+        kit.colors.progress_bar = rgb(theme.primary).into();
+        kit.colors.slider_bar = rgb(theme.primary).into();
+        kit.colors.link = rgb(theme.primary).into();
+        kit.colors.link_hover = rgb(theme.primary_hover).into();
+        kit.colors.link_active = rgb(theme.primary_pressed).into();
         kit.colors.ring = rgb(theme.brand).into();
         kit.colors.background = rgb(theme.window_bg).into();
         kit.colors.border = rgb(theme.border).into();
@@ -6675,6 +6688,32 @@ fn normalize_database_remark(raw: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[gpui_kit::test]
+    fn kit_buttons_follow_the_app_primary(cx: &mut gpui::TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            for theme in [Theme::light(), Theme::dark()] {
+                sync_kit_theme(theme, cx);
+                let kit = gpui_kit::component::Theme::global(cx);
+                // Buttons paint from `tokens`, not `colors`.
+                let painted = [
+                    (kit.tokens.button_primary.color, theme.primary),
+                    (kit.tokens.button_primary_hover.color, theme.primary_hover),
+                    (
+                        kit.tokens.button_primary_active.color,
+                        theme.primary_pressed,
+                    ),
+                    (kit.colors.button_primary_foreground, theme.on_primary),
+                    (kit.tokens.progress_bar.color, theme.primary),
+                    (kit.colors.link, theme.primary),
+                ];
+                for (actual, expected) in painted {
+                    assert_eq!(actual, gpui::Hsla::from(rgb(expected)));
+                }
+            }
+        });
+    }
 
     #[test]
     fn the_panel_font_ladder_steps_between_offered_sizes() {
