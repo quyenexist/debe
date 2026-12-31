@@ -3382,6 +3382,8 @@ fn advanced_card(
         .justify_between()
         .gap_3()
         .flex_1()
+        // Two cards share a row: let long labels wrap instead of pushing the second one out.
+        .min_w(px(0.0))
         .px_3()
         .py_2()
         .rounded(px(10.0))
@@ -3391,6 +3393,7 @@ fn advanced_card(
             div()
                 .flex()
                 .flex_col()
+                .flex_1()
                 .gap_1()
                 .min_w(px(0.0))
                 .child(
