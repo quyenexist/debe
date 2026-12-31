@@ -1,10 +1,19 @@
+import { readFileSync } from 'node:fs'
 import { defineUserConfig } from 'vuepress'
 import { defaultTheme } from '@vuepress/theme-default'
 import { viteBundler } from '@vuepress/bundler-vite'
-import { docTopAdPlugin } from './markdown/docTopAd'
 import { mediaPlugin } from './markdown/media'
 import { GUIDE_GROUPS } from './data/navigation'
 import type { Locale } from './data/navigation'
+
+/** English guide pages that can redirect to their Chinese version, e.g. `guide/tables.html`. */
+const GUIDE_PAGES = GUIDE_GROUPS.en.flatMap((group) => group.items.map((item) => item.link.slice(1)))
+
+/** The site documents the version in this checkout; the workspace manifest is its only source. */
+const cargoToml = readFileSync(new URL('../../Cargo.toml', import.meta.url), 'utf8')
+const version = cargoToml.match(/^\[workspace\.package\][^[]*?^version = "([^"]+)"/m)?.[1]
+if (!version) throw new Error('No [workspace.package] version in Cargo.toml')
+
 const sidebarFor = (locale: Locale) => {
   const groups = GUIDE_GROUPS[locale].map((group) => ({
     text: group.text,
@@ -49,25 +58,7 @@ export default defineUserConfig({
       window.location.replace(base + guide + window.location.search);
       return;
     }
-    var pages = [
-      'guide/workspace.html',
-      'guide/connections.html',
-      'guide/tables.html',
-      'guide/table-designer.html',
-      'guide/queries.html',
-      'guide/import-export.html',
-      'guide/redis.html',
-      'guide/backup.html',
-      'guide/sync.html',
-      'guide/views.html',
-      'guide/functions.html',
-      'guide/users.html',
-      'guide/extensions.html',
-      'guide/engines.html',
-      'guide/settings.html',
-      'guide/shortcuts.html',
-      'guide/faq.html'
-    ];
+    var pages = ${JSON.stringify(GUIDE_PAGES)};
     if (path.indexOf(base) !== 0) return;
     var rel = path.slice(base.length);
     if (rel.indexOf('zh/') === 0 || pages.indexOf(rel) === -1) return;
@@ -97,10 +88,11 @@ export default defineUserConfig({
     },
   },
 
-  bundler: viteBundler(),
+  bundler: viteBundler({
+    viteOptions: { define: { __DEBE_VERSION__: JSON.stringify(version) } },
+  }),
 
   extendsMarkdown: (md) => {
-    md.use(docTopAdPlugin)
     md.use(mediaPlugin)
   },
 
@@ -115,6 +107,7 @@ export default defineUserConfig({
     lastUpdated: false,
     colorMode: 'auto',
     colorModeSwitch: true,
+    themePlugins: { prismjs: { lineNumbers: false } },
     navbar: [
       { text: 'Guide', link: '/guide/workspace.html' },
     ],
