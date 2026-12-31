@@ -64,7 +64,7 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   `WeakEntity<AppView>` + `notify_*`: `ObjectPane`, `TabBar`, `TreePane`, and one `GridView` per
   grid (owns `GridState`). Other files: `src/main.rs`, `session.rs`, `form.rs`, `theme.rs`,
   `assets.rs`, `runtime.rs` (tokio bridge), `sql.rs`, `list_select.rs`, `win_resize.rs`,
-  `dock_icon.rs`; locales `locales/{en,zh-CN,zh-TW,ja,ko,ru}.yml`.
+  `dock_icon.rs`; locales `locales/{en,zh-CN,zh-TW,ja,ko,ru,vi}.yml`.
 
 ## Commands, build & releases
 
@@ -170,8 +170,9 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   `TableDesignView::render_grid_scaffold`: `uniform_list` has no wheel handler, so a capture
   canvas moves selection via `scroll_to_item`; never set scroll offsets directly
   (`design_scroll_extent` from row count).
-- **i18n**: all user-facing strings via `t!`; add new keys to **all six** locale files
-  (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `ru`). `t!` returns `Cow` — `.to_string()` before gpui.
+- **i18n**: all user-facing strings via `t!`; add new keys to **all seven** locale files
+  (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `ru`, `vi` = Vietlish: Vietnamese
+  sentences that keep English technical terms). `t!` returns `Cow` — `.to_string()` before gpui.
 - **Keymap**: every user-facing shortcut is a `keymap::Command` in `src/app/keymap.rs` (id in
   `settings.json`, label, group, context, defaults) — never a bare `KeyBinding`. Contexts:
   `PAGE_CONTEXT` (F5 `general.refresh_page`, deeper `grid.refresh` wins), `QUERY_EDITOR_CONTEXT`

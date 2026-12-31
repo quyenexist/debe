@@ -221,6 +221,9 @@ pub enum LanguageSetting {
     Ja,
     #[serde(rename = "ko")]
     Ko,
+    /// Vietlish: Vietnamese sentences that keep the English technical terms.
+    #[serde(rename = "vi")]
+    Vi,
 }
 
 impl LanguageSetting {
@@ -232,6 +235,7 @@ impl LanguageSetting {
             LanguageSetting::Ru => "ru",
             LanguageSetting::Ja => "ja",
             LanguageSetting::Ko => "ko",
+            LanguageSetting::Vi => "vi",
         }
     }
 }
