@@ -16,6 +16,7 @@
 use std::fs::File;
 use std::io::BufReader;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -977,12 +978,17 @@ fn use_database(sql: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
+/// Two connections opened at the same moment can read the same clock value, and the server would
+/// then put both in one session, so the process id and a counter are part of the id.
 fn session_id() -> String {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|duration| duration.as_nanos())
         .unwrap_or_default();
-    format!("rustgrid-{nanos:x}")
+    let pid = std::process::id();
+    let serial = NEXT.fetch_add(1, Ordering::Relaxed);
+    format!("rustgrid-{nanos:x}-{pid:x}-{serial:x}")
 }
 
 async fn probe(client: &Client) -> std::result::Result<String, ClickHouseError> {
@@ -1254,6 +1260,12 @@ impl rustls::client::danger::ServerCertVerifier for NoVerification {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn session_ids_never_repeat() {
+        let ids: std::collections::HashSet<String> = (0..1000).map(|_| session_id()).collect();
+        assert_eq!(ids.len(), 1000);
+    }
 
     #[test]
     fn use_statement_names_are_tracked() {
