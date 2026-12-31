@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use rustgrid_core::{
@@ -638,16 +639,41 @@ pub fn build_database_picker_rows(
     rows
 }
 
-pub(crate) fn now_nanos() -> u128 {
-    SystemTime::now()
+/// The current time in nanoseconds, moved forward when needed so that no two calls in this process
+/// return the same value. Connection ids are built from it, and the system clock is too coarse to
+/// tell apart calls made close together (one microsecond on macOS).
+pub(crate) fn now_nanos() -> u64 {
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default()
+        .map(|duration| duration.as_nanos() as u64)
+        .unwrap_or_default();
+    let mut last = LAST.load(Ordering::Relaxed);
+    loop {
+        let value = now.max(last + 1);
+        match LAST.compare_exchange_weak(last, value, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return value,
+            Err(current) => last = current,
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn now_nanos_never_repeats_across_threads() {
+        let threads: Vec<_> = (0..8)
+            .map(|_| std::thread::spawn(|| (0..1000).map(|_| now_nanos()).collect::<Vec<_>>()))
+            .collect();
+        let values: Vec<u64> = threads
+            .into_iter()
+            .flat_map(|thread| thread.join().unwrap())
+            .collect();
+        let unique: BTreeSet<u64> = values.iter().copied().collect();
+        assert_eq!(unique.len(), values.len());
+    }
 
     fn profile(options: BTreeMap<String, String>) -> ConnectionProfile {
         ConnectionProfile {
