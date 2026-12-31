@@ -801,14 +801,14 @@ pub fn sanitize_file_stem(table: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{SystemTime, UNIX_EPOCH};
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     fn temp_file(extension: &str) -> PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        std::env::temp_dir().join(format!("rustgrid-export-{unique}.{extension}"))
+        // Parallel tests can read the same clock value, so a timestamp alone is not unique.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let pid = std::process::id();
+        let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+        std::env::temp_dir().join(format!("rustgrid-export-{pid}-{unique}.{extension}"))
     }
 
     fn columns() -> Vec<String> {
