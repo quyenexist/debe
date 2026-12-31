@@ -109,8 +109,8 @@ Click a screenshot to view it full size.
   row form (embedded documents open as JSON), and run JSON commands (`find`, `aggregate`, `count`,
   any `runCommand`) in query tabs.
 - **Options** — light / dark / system themes, English / 简体中文 / 繁體中文 / 日本語 /
-  한국어 / Русский, rebindable shortcuts, editor font / line numbers / word wrap / Ctrl + wheel
-  zoom, session restore, single-click mode, grid display options.
+  한국어 / Русский / Vietlish, rebindable shortcuts, editor font / line numbers / word wrap /
+  Ctrl + wheel zoom, session restore, single-click mode, grid display options.
 
 ## Install
 

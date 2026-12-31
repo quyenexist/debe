@@ -3745,6 +3745,7 @@ impl AppView {
 /// The language to start in on a first launch: the system locale's language when the app ships
 /// that language, English otherwise. Traditional Chinese locales (Taiwan, Hong Kong, Macau or an
 /// explicit `Hant` script) map to Traditional Chinese; other Chinese locales are Simplified.
+/// Vietnamese systems start in English on purpose: Vietlish is opt-in from Options.
 fn detect_system_language() -> LanguageSetting {
     language_from_system_locale(sys_locale::get_locale().as_deref())
 }
@@ -6821,6 +6822,11 @@ mod tests {
             language_from_system_locale(Some("ru-RU")),
             LanguageSetting::Ru
         );
+        // Vietlish is opt-in, so a Vietnamese system still starts in English.
+        assert_eq!(
+            language_from_system_locale(Some("vi-VN")),
+            LanguageSetting::En
+        );
         assert_eq!(
             language_from_system_locale(Some("de-DE")),
             LanguageSetting::En
@@ -6847,7 +6853,14 @@ mod tests {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("locales");
         let english = std::fs::read_to_string(dir.join("en.yml")).expect("en.yml is readable");
         let english = keys(&english);
-        for name in ["zh-CN.yml", "zh-TW.yml", "ja.yml", "ko.yml", "ru.yml"] {
+        for name in [
+            "zh-CN.yml",
+            "zh-TW.yml",
+            "ja.yml",
+            "ko.yml",
+            "ru.yml",
+            "vi.yml",
+        ] {
             let text = std::fs::read_to_string(dir.join(name)).expect("locale file is readable");
             let locale = keys(&text);
             let missing: Vec<_> = english.difference(&locale).collect();

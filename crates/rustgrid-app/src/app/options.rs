@@ -58,13 +58,14 @@ pub(super) const EDITOR_FONT_SIZES: &[u32] = &[10, 11, 12, 13, 14, 15, 16, 18, 2
 const EDITOR_PREVIEW_SQL: &str = "SELECT u.id, u.name\nFROM users u\nORDER BY u.id LIMIT 5;";
 
 /// The languages dropdown offers, in display order.
-const LANGUAGE_SETTINGS: [LanguageSetting; 6] = [
+const LANGUAGE_SETTINGS: [LanguageSetting; 7] = [
     LanguageSetting::ZhCn,
     LanguageSetting::ZhTw,
     LanguageSetting::En,
     LanguageSetting::Ja,
     LanguageSetting::Ko,
     LanguageSetting::Ru,
+    LanguageSetting::Vi,
 ];
 
 fn language_label(setting: LanguageSetting) -> String {
@@ -75,6 +76,7 @@ fn language_label(setting: LanguageSetting) -> String {
         LanguageSetting::Ja => "日本語".to_string(),
         LanguageSetting::Ko => "한국어".to_string(),
         LanguageSetting::Ru => "Русский".to_string(),
+        LanguageSetting::Vi => "Vietlish".to_string(),
     }
 }
 
