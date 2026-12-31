@@ -1,9 +1,14 @@
 # Password encryption key
 
-Saved passwords are encrypted in `secrets.json`. By default the key is next to it in `secret.key`. **Keep the encryption key in the system keychain**, under **Options → General → Storage location**, moves the key to macOS Keychain, Windows Credential Manager or the Linux Secret Service, and `secret.key` then only names the entry.
+Remembered passwords are encrypted in `secrets.json`. The key that opens them is in `secret.key`, in the same folder. You can move the key to the system keychain, so a copy of the folder is not enough to read the passwords.
 
-- The switch applies immediately. Turning it off writes the key back to `secret.key`.
-- Saved passwords then open only for the same user on the same computer. A copied data directory needs the key back in the file first.
-- On macOS the keychain ties access to the exact build of the app, so it can ask again after an update, and once for the MCP server. Choose **Always Allow**.
-- If access is refused, DeBe reports it and leaves the saved passwords unchanged.
-- A directory set with `RUSTGRID_CONFIG_DIR` keeps the key in the file.
+![Saved passwords in Options → General](./assets/en/settings.png)
+
+Open **Options → General → Saved passwords** and turn on **Keep the encryption key in the system keychain**. The key moves to macOS Keychain, Windows Credential Manager or the Linux Secret Service. The switch applies immediately, and turning it off moves the key back.
+
+## Before you turn it on
+
+- Passwords then open only for your user on this computer. Turn the switch off before you copy the data directory to another one.
+- On macOS the keychain can ask again after an app update, and once for the [MCP server](./mcp.md). Choose **Always Allow**.
+- If the system refuses access, DeBe says so and leaves the saved passwords as they are.
+- A folder set with `RUSTGRID_CONFIG_DIR` always keeps the key in the file.
