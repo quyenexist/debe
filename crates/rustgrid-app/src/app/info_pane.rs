@@ -3047,7 +3047,7 @@ fn render_row_form(
         .flex()
         .flex_row()
         .items_center()
-        .gap_2()
+        .gap_1()
         .w_full()
         .child(
             div()
@@ -3096,60 +3096,6 @@ fn render_row_form(
             .tooltip(ui::text_tooltip(t!("info.form.rollback").to_string())),
         )
         .child({
-            // A document store can show the same row as fields or as one JSON document; other
-            // engines keep the single 表单 badge.
-            let mut chips = div().flex().flex_row().items_center().gap_1();
-            if style.documents {
-                for (id, label, mode) in [
-                    (
-                        "info-form-mode-fields",
-                        t!("info.form").to_string(),
-                        FormMode::Fields,
-                    ),
-                    ("info-form-mode-json", "JSON".to_string(), FormMode::Json),
-                ] {
-                    let active = style.mode == mode;
-                    let weak = pane.clone();
-                    chips = chips.child(
-                        div()
-                            .id(id)
-                            .flex_none()
-                            .px_2()
-                            .py_0p5()
-                            .rounded_sm()
-                            .cursor_pointer()
-                            .text_size(px(10.0))
-                            .when(active, move |chip| {
-                                chip.bg(rgb(theme.button_bg))
-                                    .text_color(rgb(theme.text))
-                                    .font_weight(FontWeight::SEMIBOLD)
-                            })
-                            .when(!active, move |chip| {
-                                chip.text_color(rgb(theme.text_muted))
-                                    .hover(move |style| style.text_color(rgb(theme.text)))
-                            })
-                            .on_click(move |_event, _window, cx| {
-                                let _ = weak.update(cx, |pane, cx| pane.set_form_mode(mode, cx));
-                            })
-                            .child(label),
-                    );
-                }
-            } else {
-                chips = chips.child(
-                    div()
-                        .flex_none()
-                        .px_2()
-                        .py_0p5()
-                        .rounded_sm()
-                        .bg(rgb(theme.button_bg))
-                        .text_size(px(10.0))
-                        .text_color(rgb(theme.text_muted))
-                        .child(t!("info.form").to_string()),
-                );
-            }
-            chips
-        })
-        .child({
             // Close the form, exactly like the grid footer's 表单 toggle. The click runs inside
             // this pane's own update, so the `AppView` change is deferred — `toggle_form` clears
             // this pane's picker, which would borrow it a second time. Pending edits stay staged
@@ -3172,6 +3118,47 @@ fn render_row_form(
             )
             .tooltip(ui::text_tooltip(t!("info.form.close").to_string()))
         });
+
+    // A document store can show the same row as fields or as one JSON document. The switch has its
+    // own line: beside the buttons it would leave no room for the name at the default pane width.
+    let modes = style.documents.then(|| {
+        let mut chips = div().flex().flex_row().items_center().gap_1();
+        for (id, label, mode) in [
+            (
+                "info-form-mode-fields",
+                t!("info.form").to_string(),
+                FormMode::Fields,
+            ),
+            ("info-form-mode-json", "JSON".to_string(), FormMode::Json),
+        ] {
+            let active = style.mode == mode;
+            let weak = pane.clone();
+            chips = chips.child(
+                div()
+                    .id(id)
+                    .flex_none()
+                    .px_2()
+                    .py_0p5()
+                    .rounded_sm()
+                    .cursor_pointer()
+                    .text_size(px(10.0))
+                    .when(active, move |chip| {
+                        chip.bg(rgb(theme.button_bg))
+                            .text_color(rgb(theme.text))
+                            .font_weight(FontWeight::SEMIBOLD)
+                    })
+                    .when(!active, move |chip| {
+                        chip.text_color(rgb(theme.text_muted))
+                            .hover(move |style| style.text_color(rgb(theme.text)))
+                    })
+                    .on_click(move |_event, _window, cx| {
+                        let _ = weak.update(cx, |pane, cx| pane.set_form_mode(mode, cx));
+                    })
+                    .child(label),
+            );
+        }
+        chips
+    });
 
     let content: AnyElement = match body {
         FormBody::Fields { form, picker } => {
@@ -3293,7 +3280,8 @@ fn render_row_form(
                 .border_b_1()
                 .border_color(rgb(theme.border))
                 .bg(rgb(theme.editor_bg))
-                .child(title),
+                .child(title)
+                .children(modes),
         )
         .child(content)
         .into_any_element()

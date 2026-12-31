@@ -98,15 +98,20 @@ impl AppView {
             .on_click(cx.listener(|this, _, _, cx| this.show_workspace_search(cx)));
         ui::title_bar(theme)
             .child(ui::bar_title(t!("app.title").to_string(), theme))
-            .child(ui::action_cluster(self.pane_toggle(
-                self.sidebar_open,
-                "icons/panel-left.svg",
-                "pane-toggle-sidebar",
-                cx.listener(|this, _, _, cx| {
-                    this.sidebar_open = !this.sidebar_open;
-                    cx.notify();
-                }),
-            )))
+            .child(
+                div()
+                    .h_full()
+                    .ml_2()
+                    .child(ui::action_cluster(self.pane_toggle(
+                        self.sidebar_open,
+                        "icons/panel-left.svg",
+                        "pane-toggle-sidebar",
+                        cx.listener(|this, _, _, cx| {
+                            this.sidebar_open = !this.sidebar_open;
+                            cx.notify();
+                        }),
+                    ))),
+            )
             .child(div().flex_1())
             .child(ui::action_cluster(search))
             .child(div().flex_1())
