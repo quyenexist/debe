@@ -753,7 +753,7 @@ impl Render for GridView {
                                         .w(px(GRID_GUTTER_WIDTH))
                                         .flex_none()
                                         .bg(rgb(if row_selected {
-                                            theme.grid_selection_bg
+                                            theme.cell_selected_bg
                                         } else if insert.is_some() {
                                             theme.cell_edit_bg
                                         } else {
@@ -768,11 +768,7 @@ impl Render for GridView {
                                                     .w(px(7.0))
                                                     .h(px(7.0))
                                                     .flex_none()
-                                                    .text_color(rgb(if row_selected {
-                                                        theme.grid_selection_text
-                                                    } else {
-                                                        theme.primary
-                                                    })),
+                                                    .text_color(rgb(theme.primary)),
                                             )
                                         })
                                         .when(insert.is_some(), move |gutter| {
@@ -780,11 +776,7 @@ impl Render for GridView {
                                                 div()
                                                     .text_size(px(12.0))
                                                     .font_weight(FontWeight::BOLD)
-                                                    .text_color(rgb(if row_selected {
-                                                        theme.grid_selection_text
-                                                    } else {
-                                                        theme.primary
-                                                    }))
+                                                    .text_color(rgb(theme.primary))
                                                     .child("*"),
                                             )
                                         }),
@@ -816,7 +808,7 @@ impl Render for GridView {
                             let cell_background = if editing_here || pressing_here {
                                 theme.input_bg
                             } else if selected {
-                                theme.grid_selection_bg
+                                theme.cell_selected_bg
                             } else if fill_drag
                                 .as_ref()
                                 .is_some_and(|drag| drag.previews(row_index, index))
@@ -991,9 +983,6 @@ impl Render for GridView {
                             if editing_here || pressing_here {
                                 // The in-place editor reads as a normal field, not as a null cell.
                                 cell_element = cell_element.text_color(rgb(theme.text));
-                            } else if selected {
-                                cell_element =
-                                    cell_element.text_color(rgb(theme.grid_selection_text));
                             } else if is_null {
                                 cell_element = cell_element
                                     .text_color(rgb(theme.text_null))
@@ -1065,8 +1054,7 @@ impl Render for GridView {
                                                                 .into(),
                                                             ),
                                                             // The highlighted run sits on an amber
-                                                            // fill even when its cell is selected (whose
-                                                            // text is white), so keep it dark.
+                                                            // fill in either theme, so keep it dark.
                                                             color: Some(rgb(0x1c1917).into()),
                                                             ..Default::default()
                                                         },
@@ -1076,8 +1064,7 @@ impl Render for GridView {
                                         text = text.child(
                                             StyledText::new(display).with_highlights(highlights),
                                         );
-                                    } else if json_columns.contains(&index) && !is_null && !selected
-                                    {
+                                    } else if json_columns.contains(&index) && !is_null {
                                         let highlights =
                                             json_cell_highlights(&display, &json_styles);
                                         text = text.child(

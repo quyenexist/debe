@@ -79,6 +79,10 @@ pub struct Theme {
     pub find_match_bg: u32,
     /// The fill behind the match the find bar currently points at.
     pub find_active_bg: u32,
+    /// The fill of selected cells in the data and designer grids: a tint, because whole columns
+    /// and rows are selected at once and their text keeps its own colours.
+    pub cell_selected_bg: u32,
+    /// The strong selection colour, for highlighted menu items and (translucent) selected text.
     pub grid_selection_bg: u32,
     pub grid_selection_text: u32,
     pub dialog_bg: u32,
@@ -160,6 +164,7 @@ impl Theme {
             cell_edit_bg: 0xfef9c3,
             find_match_bg: 0xfde68a,
             find_active_bg: 0xfbbf24,
+            cell_selected_bg: 0xdbeafe,
             grid_selection_bg: 0x1e40af,
             grid_selection_text: 0xffffff,
             dialog_bg: 0xffffff,
@@ -226,6 +231,7 @@ impl Theme {
             cell_edit_bg: 0x4a3f1c,
             find_match_bg: 0xca8a04,
             find_active_bg: 0xfacc15,
+            cell_selected_bg: 0x172d55,
             grid_selection_bg: 0x1e3a8a,
             grid_selection_text: 0xffffff,
             dialog_bg: 0x18191a,

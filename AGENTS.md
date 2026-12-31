@@ -321,7 +321,7 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
 - **Grid rendering**: empty grid floats kit `Empty` card over body (no hitboxes, no filler rows);
   loading overlay (`render_loading_overlay`, `.occlude()`) floats over grid body, never shifts
   layout. Editors render inside the editing cell (`editing_cell`), skip cell text, use bare
-  `TextInput`; selected cells use `grid_selection_bg`/`grid_selection_text`.
+  `TextInput`; selected cells use the `cell_selected_bg` tint and keep their text colours.
 - **Value panel** (`app/grid_value.rs`, bottom panel; F2 / toolbar / context 编辑): tabs 文本 /
   JSON / 十六进制 / 图像 / 图形; 保存 (Ctrl/Cmd+S) applies via normal commit path, 关闭 (Esc)
   discards; disabled until editor differs from loaded/last-saved value (tab switches/formatting

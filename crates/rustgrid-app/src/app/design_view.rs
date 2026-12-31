@@ -3889,9 +3889,7 @@ fn design_cell(id: SharedString, width: f32, theme: Theme, selected: bool) -> St
         .border_r_1()
         .border_b_1()
         .border_color(rgb(theme.grid_line))
-        .when(selected, |style| {
-            style.text_color(rgb(theme.grid_selection_text))
-        })
+        .when(selected, |style| style.text_color(rgb(theme.text)))
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -3907,7 +3905,7 @@ fn design_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         let up_weak = weak.clone();
         let down_weak = weak.clone();
@@ -3978,7 +3976,7 @@ fn design_default_cell(
     anchor: Rc<RefCell<Option<Point<Pixels>>>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     let chevron_weak = weak.clone();
     let chevron = div()
         .id(SharedString::from(format!(
@@ -4091,7 +4089,7 @@ fn index_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         return cell
             .bg(rgb(theme.input_bg))
@@ -4146,9 +4144,7 @@ fn index_choice_cell(
         .border_r_1()
         .border_b_1()
         .border_color(rgb(theme.grid_line))
-        .when(selected, |style| {
-            style.text_color(rgb(theme.grid_selection_text))
-        })
+        .when(selected, |style| style.text_color(rgb(theme.text)))
         .pl(px(DESIGN_CELL_INSET))
         .pr(px(4.0))
         .when(enabled, |style| style.cursor_pointer())
@@ -4256,8 +4252,8 @@ fn design_type_cell(
         .border_color(rgb(theme.grid_line))
         .when(selected, |style| {
             style
-                .bg(rgb(theme.grid_selection_bg))
-                .text_color(rgb(theme.grid_selection_text))
+                .bg(rgb(theme.cell_selected_bg))
+                .text_color(rgb(theme.text))
         });
     let chevron = svg()
         .path("icons/chevron-down.svg")
@@ -4265,7 +4261,7 @@ fn design_type_cell(
         .h(px(10.0))
         .flex_none()
         .text_color(rgb(if editor.is_some() || selected {
-            theme.grid_selection_text
+            theme.text
         } else {
             theme.text_muted
         }));
@@ -4354,7 +4350,7 @@ fn design_check_cell(
     let moved = weak.clone();
     let click = weak.clone();
     let mut cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)))
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)))
         .px(px(DESIGN_CELL_INSET))
         .on_mouse_down(
             MouseButton::Left,
@@ -4404,7 +4400,7 @@ fn design_key_cell(
     let moved = weak.clone();
     let click = weak.clone();
     let mut cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)))
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)))
         .px(px(DESIGN_CELL_INSET))
         .on_mouse_down(
             MouseButton::Left,
@@ -4540,7 +4536,7 @@ fn design_field_column_cell(
             Some(row),
         ),
         _ => design_cell(id, width, theme, selected)
-            .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)))
+            .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)))
             .px(px(DESIGN_CELL_INSET))
             .child(field_column_display(kind, column))
             .into_any_element(),
@@ -4700,7 +4696,7 @@ fn unique_key_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         return cell
             .bg(rgb(theme.input_bg))
@@ -4743,7 +4739,7 @@ fn check_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         return cell
             .bg(rgb(theme.input_bg))
@@ -4786,7 +4782,7 @@ fn trigger_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         return cell
             .bg(rgb(theme.input_bg))
@@ -4904,7 +4900,7 @@ fn fk_edit_cell(
     editor: Option<Entity<TextInput>>,
 ) -> AnyElement {
     let cell = design_cell(id, width, theme, selected)
-        .when(selected, |cell| cell.bg(rgb(theme.grid_selection_bg)));
+        .when(selected, |cell| cell.bg(rgb(theme.cell_selected_bg)));
     if let Some(editor) = editor {
         return cell
             .bg(rgb(theme.input_bg))
@@ -4956,9 +4952,7 @@ fn fk_choice_cell(
         .border_r_1()
         .border_b_1()
         .border_color(rgb(theme.grid_line))
-        .when(selected, |style| {
-            style.text_color(rgb(theme.grid_selection_text))
-        })
+        .when(selected, |style| style.text_color(rgb(theme.text)))
         .pl(px(DESIGN_CELL_INSET))
         .pr(px(4.0))
         .cursor_pointer()
