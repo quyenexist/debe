@@ -1,6 +1,6 @@
-# RustGrid MCP for Codex and Claude Code
+# DeBe MCP for Codex and Claude Code
 
-RustGrid exposes explicitly enabled MySQL, PostgreSQL and Redis profiles over stdio. Each client launches the same local executable. No database password is needed in a client configuration.
+DeBe exposes explicitly enabled MySQL, PostgreSQL and Redis profiles over stdio. Each client launches the same local executable. No database password is needed in a client configuration.
 
 ## Install and opt in
 
@@ -14,12 +14,12 @@ codex mcp add rustgrid -- "$HOME/.local/bin/rustgrid-mcp"
 claude mcp add --scope user --transport stdio rustgrid -- "$HOME/.local/bin/rustgrid-mcp"
 ```
 
-1. Open the fork's RustGrid application. Save a profile and password for a restricted account. Prefer sanitized SQL views or a disposable environment.
+1. Open DeBe. Save a profile and password for a restricted account. Prefer sanitized SQL views or a disposable environment.
 2. Right-click the profile and choose **Enable read-only MCP…**. Check the account's privileges before accepting. A profile grant is shared by both clients.
 3. Start a new client session and call `list_connections`. Pick the ID and driver from the response.
 4. To stop access use **Disable MCP access**. Subsequent calls recheck the grant. Already running reads may finish.
 
-CLI equivalents are `rustgrid-mcp --profiles`, `rustgrid-mcp --allow ID` and `rustgrid-mcp --revoke ID`. ConfigStore follows RustGrid's data directory. If using RUSTGRID_CONFIG_DIR, set the same value for all processes. Restart the desktop application after moving the data directory. To remove the integrations run `codex mcp remove rustgrid` and `claude mcp remove --scope user rustgrid`.
+CLI equivalents are `rustgrid-mcp --profiles`, `rustgrid-mcp --allow ID` and `rustgrid-mcp --revoke ID`. ConfigStore follows DeBe's data directory. If using RUSTGRID_CONFIG_DIR, set the same value for all processes. Restart the desktop application after moving the data directory. To remove the integrations run `codex mcp remove rustgrid` and `claude mcp remove --scope user rustgrid`.
 
 ## Tools
 
@@ -64,7 +64,7 @@ Ask for exactly one kind at a time. Approval expires after 50 seconds. Context m
 
 ## Database Assertion Harness
 
-Run one trusted YAML file per business flow. Prepare fixtures and drive the application through its test API before running the checks. The standalone assertion runner only calls RustGrid MCP `query` and `redis_get`. It does not run setup commands, grant access, or change data.
+Run one trusted YAML file per business flow. Prepare fixtures and drive the application through its test API before running the checks. The standalone assertion runner only calls DeBe MCP `query` and `redis_get`. It does not run setup commands, grant access, or change data.
 
 1. Install [uv](https://docs.astral.sh/uv/) and put `rustgrid-mcp` on PATH, or set `RUSTGRID_MCP_BIN` to its absolute path. uv manages Python 3.10+ and PyYAML for the runner.
 2. Copy [example.yaml](../tools/db-assert/example.yaml) to `db-assert.local.yaml` at the repository root. Replace the fixture IDs with enabled test profile IDs from `list_connections`, adapt queries and expected values, and remove unused cases. The local file is gitignored. Never add passwords or sensitive case names.
@@ -95,7 +95,7 @@ Quote numeric strings, dates and YAML booleans such as "on". SQL NULL and a miss
 
 ### Automatic checks in Codex
 
-The project [Stop hook](../.codex/hooks.json) runs at the end of each agent turn. Review the hook in a trusted checkout using [Codex hook controls](https://developers.openai.com/codex/hooks/). The command assumes a POSIX shell, git and python3. Ensure the agent environment can run uv and access RustGrid MCP. No local suite means no checks. Remove or rename the local suite to disable checks.
+The project [Stop hook](../.codex/hooks.json) runs at the end of each agent turn. Review the hook in a trusted checkout using [Codex hook controls](https://developers.openai.com/codex/hooks/). The command assumes a POSIX shell, git and python3. Ensure the agent environment can run uv and access DeBe MCP. No local suite means no checks. Remove or rename the local suite to disable checks.
 
 On failure the hook requests one follow-up, then checks again and reports any remaining failure without looping. The hook allows 150 seconds for the whole suite. For longer checks or a different flow, pass its YAML path directly to the CLI. Use the CLI exit code as a required CI gate.
 
@@ -109,7 +109,7 @@ and PostgreSQL database, then independently checks that no orders remain.
 For your application, create `tools/db-assert/flows.local/<name>.yaml` (gitignored) or
 `tools/db-assert/flows/<name>.yaml` (shared). Use a unique filename starting with an ASCII
 letter or digit, followed by letters, digits, underscores or hyphens. Set the test API
-origin and any tokens in the agent environment. Use a RustGrid MCP profile enabled for the
+origin and any tokens in the agent environment. Use a DeBe MCP profile enabled for the
 same test environment. Only run trusted flows. HTTP requests can change data.
 
 ```sh

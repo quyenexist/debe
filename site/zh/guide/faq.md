@@ -2,7 +2,7 @@
 
 ## DeBe 与 RustGrid 是什么关系？
 
-DeBe 是 [RustGrid](https://github.com/yisier/rustgrid) 的分支。RustGrid 是采用 Apache 2.0 许可的开源数据库客户端。DeBe 增加了本指南 **DeBe 独有功能** 中列出的内容，并合入 RustGrid 的修复。DeBe 的问题请提交到 DeBe 的仓库。
+DeBe 是 [RustGrid](https://github.com/yisier/rustgrid) 的分支。RustGrid 是采用 Apache 2.0 许可的开源数据库客户端。DeBe 增加了本指南 **DeBe 独有功能** 中列出的内容，并合入 RustGrid 的修复，但不是 RustGrid 官方版本。DeBe 的问题请提交到 DeBe 的仓库。
 
 ## 在哪里下载 DeBe？
 

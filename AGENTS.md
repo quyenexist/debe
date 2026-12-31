@@ -1,6 +1,6 @@
 # AGENTS.md
 
-RustGrid is a Navicat-style database GUI (MySQL/MariaDB, SQLite/SQLCipher, SQL Server,
+DeBe, a fork of RustGrid, is a desktop database GUI (MySQL/MariaDB, SQLite/SQLCipher, SQL Server,
 PostgreSQL, Oracle, ClickHouse, Redis, MongoDB; generic ODBC for DB2, Dameng, ...) built in
 Rust 2024 + GPUI (`gpui-kit` on `gpui-fast`) for Windows/macOS/Linux.
 **Extensibility is a first-class requirement** (engine behavior stays in driver crates/specs,
@@ -58,7 +58,8 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   `image`/`moxcms` (drop unused codecs, stub colour stack), `mongodb` 3.10.2 (MongoDB 3.6 floor +
   pre-4.4 SCRAM round). Each has `RUSTGRID_PATCHES.md`; don't unpatch casually or edit
   `~/.cargo/registry`.
-- `crates/rustgrid-app` — binary `RustGrid`. `src/app/` splits views by feature; new view code
+- `crates/rustgrid-app` — binary `DeBe`. The crates, config dir, `RUSTGRID_*` variables, `.rgc`/
+  `.rgbak` and the single-instance lock keep the upstream name (merges, saved data). `src/app/` splits views by feature; new view code
   goes in its submodule, **not** `src/app/mod.rs` (`AppView` state, `Render`, tests).
   `src/app/ui/` owns shared chrome + gpui-kit wrappers. Child `Entity` views use
   `WeakEntity<AppView>` + `notify_*`: `ObjectPane`, `TabBar`, `TreePane`, and one `GridView` per
@@ -71,11 +72,11 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
 - **After every code change always run `cargo fmt --all` then `cargo build` before finishing.**
   Iterate with `cargo check -p rustgrid-app` / `cargo check --workspace`; test with
   `cargo test --workspace`; lint with `cargo clippy --workspace --all-targets -- -D warnings`;
-  run with `cargo run -p rustgrid-app` (binary `RustGrid`). ODBC is a default app feature
+  run with `cargo run -p rustgrid-app` (binary `DeBe`). ODBC is a default app feature
   (`--no-default-features` disables it; no build-time ODBC dependency).
 - **Windows (this machine)**: no MSVC linker — prepend `RUSTUP_TOOLCHAIN=stable-x86_64-pc-windows-gnu`,
   `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=gcc`, `CC=gcc` (MinGW gcc on PATH; binary at
-  `target/debug/RustGrid.exe`). Local gitignored `.cargo/config.toml` caps parallel jobs and sets
+  `target/debug/DeBe.exe`). Local gitignored `.cargo/config.toml` caps parallel jobs and sets
   `GPUI_FXC_PATH` to the gitignored shim `fxc.exe` (build once
   `gcc -O2 -o fxc.exe tools/fxc-shim/fxc.c -lkernel32`; track only `fxc.c`). Every Windows window
   build needs it (`gpui-fast-d3d11` compiles HLSL in all profiles); `relative = true` resolves
@@ -206,7 +207,7 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
 
 - **Look**: shadcn/ui chrome on Navicat layout (34px titlebar, menu, toolbar, tree left, content
   right). Draw titles via `src/app/ui/titlebar.rs` / `ui::window_options(title)` (transparent
-  titlebar, `app_owns_titlebar_drag`) and report `WINDOW_APP_ID` (`"RustGrid"`) in
+  titlebar, `app_owns_titlebar_drag`) and report `WINDOW_APP_ID` (`"DeBe"`) in
   `WindowOptions::app_id`. Kit draws window controls itself — no app-drawn buttons. Main
   window's theme/GitHub/update/settings cluster must stay in `ui::action_cluster` (occludes the
   kit drag hitbox or Windows returns `HTCAPTION` and clicks fail). Close goes through platform
@@ -547,9 +548,10 @@ See docs/MCP.md for configuration. The automatic Stop hook only runs read-only a
   native close reaches `on_window_should_close` (unsaved-work confirmations live there). Dock
   icon set at runtime (`src/dock_icon.rs`) from padded `assets/logo_dock.png` via `objc2`
   (bundle-less fallback; real bundle uses `AppIcon.icns`). Release `.app` built from
-  `packaging/macos/` (Info.plist + `make-icns.sh`), ad-hoc signed/unsigned/not notarized.
+  `packaging/macos/` (Info.plist + `make-icns.sh`), signed by
+  `sign.sh`: Developer ID + notarized when the release secrets exist, else ad-hoc.
   `update.rs::configure_macos_layout` uses self_update **bundle mode**
-  (`bundle_path_in_archive("RustGrid.app")`, whole-directory swap) inside a bundle, and
+  (`bundle_path_in_archive("DeBe.app")`, whole-directory swap) inside a bundle, and
   `bin_path_in_archive` for bare executables; modes are mutually exclusive
   (`Error::ConflictingConfig`). Translocated quarantined apps fail with
   `Error::AppTranslocated` naming the fix.

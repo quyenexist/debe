@@ -1,4 +1,4 @@
-//! A single-instance guard, so double-clicking `RustGrid.exe` again just focuses the running app
+//! A single-instance guard, so double-clicking `DeBe.exe` again just focuses the running app
 //! instead of opening a second copy.
 //!
 //! On Windows this is a named kernel mutex (the OS releases it automatically when the process
@@ -12,7 +12,8 @@
 
 use std::path::PathBuf;
 
-/// The single-instance lock. Keep the value alive in `main`; dropping it releases the lock.
+/// The single-instance lock, under upstream RustGrid's name on purpose: both apps write the same
+/// config directory, so they must not run at the same time. Keep the value alive in `main`; dropping it releases the lock.
 pub struct Guard {
     _inner: imp::Inner,
 }

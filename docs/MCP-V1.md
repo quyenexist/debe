@@ -5,15 +5,15 @@ Historical design. See [current installation, permissions and test harness](MCP.
 ## Delivery plan
 
 1. **Workspace and transport.** Ship a separate rustgrid-mcp binary using rmcp over stdio. Keep GUI startup independent. Verify initialization and tool discovery in both clients.
-2. **Profiles and access.** Load the current RustGrid data directory and saved secrets by profile ID. Start with no profiles enabled. Skip other drivers and custom startup SQL. Never expose credentials in tool output.
+2. **Profiles and access.** Load the current DeBe data directory and saved secrets by profile ID. Start with no profiles enabled. Skip other drivers and custom startup SQL. Never expose credentials in tool output.
 3. **MySQL reads.** Support schema discovery, DDL, sample rows, one SELECT and EXPLAIN. Use session read-only mode, prepared statements, bounded results and timeouts.
-4. **Verification.** Test rejection paths, then run the stdio protocol against disposable MySQL with an encrypted RustGrid fixture. Check both CLI registrations.
+4. **Verification.** Test rejection paths, then run the stdio protocol against disposable MySQL with an encrypted DeBe fixture. Check both CLI registrations.
 5. **Local rollout.** Install the binary, document opt-in and rollback. Keep production profiles disabled. Shared GUI sessions, writes, other engines and HTTP are out of scope.
 
 ## Install
 
 Build from the fork's feat/mysql-mcp branch. Run these commands from the repository root.
-The RustGrid GUI and MCP binary can run independently under the same OS user.
+The DeBe GUI and MCP binary can run independently under the same OS user.
 
 ```sh
 cargo build --locked --release -p rustgrid-mcp
@@ -23,9 +23,9 @@ codex mcp add rustgrid -- "$HOME/.local/bin/rustgrid-mcp"
 claude mcp add --scope user --transport stdio rustgrid -- "$HOME/.local/bin/rustgrid-mcp"
 ```
 
-## Enable access in RustGrid (V1.1)
+## Enable access in DeBe (V1.1)
 
-Build the GUI from this fork with `cargo build --locked -p rustgrid-app`. Launch the resulting RustGrid executable. The upstream desktop build does not include the new menu.
+Build the GUI from this fork with `cargo build --locked -p rustgrid-app`. Launch the resulting DeBe executable. The upstream desktop build does not include the new menu.
 
 1. Save a MySQL profile with a dedicated read-only database account and a saved password.
 2. Right-click the connection in the sidebar, choose **Enable read-only MCP…**, review the scope and choose **Allow access**. The GUI can be disconnected from MySQL.
@@ -36,13 +36,13 @@ The menu is available only for MySQL profiles outside StarRocks compatibility mo
 
 ## Enable a saved profile from the CLI
 
-1. Create a MySQL connection in RustGrid with a dedicated account granted SELECT on approved tables only. Save the password. Restrict data at the database level. Do not grant FILE, EXECUTE or administrative privileges.
+1. Create a MySQL connection in DeBe with a dedicated account granted SELECT on approved tables only. Save the password. Restrict data at the database level. Do not grant FILE, EXECUTE or administrative privileges.
 2. Run `rustgrid-mcp --profiles` locally. Copy the ID of the intended connection.
 3. Run `rustgrid-mcp --allow ID`. Both clients can now access all databases and rows readable by that account. The profile's visible database list is a GUI filter only. Recheck grants when changing a profile.
 4. Start a new client session. Ask it to call `list_connections`, then `list_tables` on an approved database.
 5. Run `rustgrid-mcp --revoke ID` to block future calls. In-flight calls can finish.
 
-The local CLI stores IDs in mcp-allowed.json and uses mcp-allowed.lock in the RustGrid data directory. The server reads this list and RustGrid profiles on each call. ConfigStore honors RUSTGRID_CONFIG_DIR and the GUI data directory pointer. If you override that variable, use the same value in both clients and the CLI.
+The local CLI stores IDs in mcp-allowed.json and uses mcp-allowed.lock in the DeBe data directory. The server reads this list and DeBe profiles on each call. ConfigStore honors RUSTGRID_CONFIG_DIR and the GUI data directory pointer. If you override that variable, use the same value in both clients and the CLI.
 
 The allowlist controls MCP tools, not OS-level access by programs running as your user. Local shell access can change this file. Tool results may be sent to the client’s AI provider. No masking is performed. Use sanitized views and restrict local permissions.
 
@@ -66,4 +66,4 @@ INSERT INTO fixture.sample VALUES (1, JSON_OBJECT('ok', true), 'hello');
 
 Provide RG_TEST_PORT and RG_TEST_PASSWORD in the environment. Run
 `cargo test --locked -p rustgrid-mcp --test stdio -- --include-ignored`.
-Tests create an isolated RustGrid directory, save an encrypted password using ConfigStore and communicate with the executable over stdio.
+Tests create an isolated DeBe directory, save an encrypted password using ConfigStore and communicate with the executable over stdio.

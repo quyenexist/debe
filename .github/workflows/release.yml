@@ -1,14 +1,14 @@
-# Build and publish the portable RustGrid release archives when a `v*` tag is pushed.
+# Build and publish the portable DeBe release archives when a `v*` tag is pushed.
 #
 # Produces six assets, one per platform/arch (the names MUST contain the `platform` tag the app
 # looks for in `crates/rustgrid-app/src/app/update.rs`):
 #
-#   RustGrid-<version>-windows-x64.zip
-#   RustGrid-<version>-windows-arm64.zip
-#   RustGrid-<version>-macos-arm64.tar.gz
-#   RustGrid-<version>-macos-x64.tar.gz
-#   RustGrid-<version>-linux-x64.tar.gz
-#   RustGrid-<version>-linux-arm64.tar.gz
+#   DeBe-<version>-windows-x64.zip
+#   DeBe-<version>-windows-arm64.zip
+#   DeBe-<version>-macos-arm64.tar.gz
+#   DeBe-<version>-macos-x64.tar.gz
+#   DeBe-<version>-linux-x64.tar.gz
+#   DeBe-<version>-linux-arm64.tar.gz
 #
 # Both macOS archives are built on the arm64 runner (macOS 15); `macos-x64` cross-compiles
 # `x86_64-apple-darwin` there because GitHub retired its Intel `macos-13` image, and the successor
@@ -16,18 +16,25 @@
 # pins the minimum OS to macOS 12 (Monterey) — without it cc-rs stamps every C dependency with the
 # runner's SDK version, which would raise the whole binary's floor.
 #
-# Each archive holds the app at its root: `RustGrid.exe` on Windows, `RustGrid` on Linux, and
-# `RustGrid.app` (an app bundle: `Contents/MacOS/RustGrid` plus the Info.plist and `AppIcon.icns`
+# Each archive holds the app at its root: `DeBe.exe` on Windows, `DeBe` on Linux, and
+# `DeBe.app` (an app bundle: `Contents/MacOS/DeBe` plus the Info.plist and `AppIcon.icns`
 # from `packaging/macos/`) on macOS — a raw Mach-O has no `CFBundleIconFile`, so Finder and the Dock
 # would only ever draw the generic executable icon. The in-app updater mirrors this split: on macOS
 # it swaps the whole bundle when it runs from one, and extracts the inner executable otherwise (see
 # `crates/rustgrid-app/src/app/update.rs`).
 #
-# The macOS bundle is ad-hoc signed only (no Developer ID, no notarization), so Gatekeeper still
-# shows "unidentified developer" on first launch of a quarantined download; users dismiss it with
-# right-click -> Open or `xattr -dr com.apple.quarantine RustGrid.app`. A quarantined bundle also
-# runs translocated (from a read-only randomized mount), where self_update refuses to swap it and
-# reports that the app must be moved first — that is the crate's `Error::AppTranslocated`.
+# The macOS bundle is signed with a Developer ID and notarized when these repository secrets exist
+# (they need a paid Apple Developer account); see `packaging/macos/sign.sh`:
+#
+#   MACOS_CERTIFICATE_P12       base64 of the exported "Developer ID Application" certificate + key
+#   MACOS_CERTIFICATE_PASSWORD  the password of that .p12
+#   APPLE_API_KEY_P8            base64 of an App Store Connect API key (role Developer)
+#   APPLE_API_KEY_ID            its key id
+#   APPLE_API_ISSUER_ID         its issuer id
+#
+# Without them the bundle is only ad-hoc signed and the job warns: Gatekeeper then blocks a
+# quarantined download, and the bundle runs translocated, where self_update refuses to swap it
+# (`Error::AppTranslocated`).
 #
 # Linux and Windows executables are UPX-compressed with `--best` (the fast NRV packer). UPX 5.3
 # supports linux/amd64, linux/arm64 and win64/pe (x64 and arm64). `--lzma` shrinks the ~35 MB
@@ -36,7 +43,7 @@
 # macOS is deliberately left as built: UPX refuses Mach-O without `--force-macos`, and its author
 # states that forced-packed binaries do not run on macOS 13+ (this app targets macOS 12+, but most
 # users are on newer releases). Linux keeps the packed ELF inside the portable tarball; unpack it
-# with `upx -d RustGrid` if a security scanner objects. The tag's version must equal the workspace `Cargo.toml` version,
+# with `upx -d DeBe` if a security scanner objects. The tag's version must equal the workspace `Cargo.toml` version,
 # otherwise the release job fails — the app reports its own `CARGO_PKG_VERSION` to the updater,
 # so a mismatch would make it miss or mis-install updates.
 name: Release
@@ -214,9 +221,9 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $upx = (Resolve-Path "upx-tool/upx.exe").Path
-          & $upx --best "target/${{ matrix.target }}/release/RustGrid.exe"
+          & $upx --best "target/${{ matrix.target }}/release/DeBe.exe"
           if ($LASTEXITCODE -ne 0) { throw "UPX compression failed with exit code $LASTEXITCODE" }
-          & $upx -t "target/${{ matrix.target }}/release/RustGrid.exe"
+          & $upx -t "target/${{ matrix.target }}/release/DeBe.exe"
           if ($LASTEXITCODE -ne 0) { throw "UPX self-test failed with exit code $LASTEXITCODE" }
 
       # The packer binary must match the runner, not the target: an x64 UPX runs on the x64
@@ -233,27 +240,33 @@ jobs:
           esac
           upx="upx-tool/upx-linux-${upx_arch}"
           test -x "$upx" || chmod +x "$upx"
-          "$upx" --best "target/${{ matrix.target }}/release/RustGrid"
-          "$upx" -t "target/${{ matrix.target }}/release/RustGrid"
+          "$upx" --best "target/${{ matrix.target }}/release/DeBe"
+          "$upx" -t "target/${{ matrix.target }}/release/DeBe"
 
       - name: Package (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ver = $env:GITHUB_REF_NAME -replace '^v', ''
-          $name = "RustGrid-$ver-${{ matrix.platform }}.zip"
-          Compress-Archive -Path "target/${{ matrix.target }}/release/RustGrid.exe" -DestinationPath $name
+          $name = "DeBe-$ver-${{ matrix.platform }}.zip"
+          Compress-Archive -Path "target/${{ matrix.target }}/release/DeBe.exe", LICENSE, THIRD_PARTY_NOTICES.md -DestinationPath $name
 
       - name: Package (macOS)
         if: runner.os == 'macOS'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
         run: |
           set -eu
           ver="${GITHUB_REF_NAME#v}"
-          name="RustGrid-${ver}-${{ matrix.platform }}.tar.gz"
-          app="dist/RustGrid.app"
+          name="DeBe-${ver}-${{ matrix.platform }}.tar.gz"
+          app="dist/DeBe.app"
           rm -rf dist
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-          cp "target/${{ matrix.target }}/release/RustGrid" "$app/Contents/MacOS/RustGrid"
+          cp "target/${{ matrix.target }}/release/DeBe" "$app/Contents/MacOS/DeBe"
           sed "s/@VERSION@/${ver}/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
           sh packaging/macos/make-icns.sh crates/rustgrid-app/assets/logo_dock.png \
             "$app/Contents/Resources/AppIcon.icns"
@@ -261,28 +274,25 @@ jobs:
           # macOS cannot read its name/icon/version from.
           plutil -lint "$app/Contents/Info.plist"
           test -s "$app/Contents/Resources/AppIcon.icns"
-          # Ad-hoc signing keeps the bundle's seal consistent after Contents/ was assembled (arm64
-          # binaries must carry a signature to launch at all). No Developer ID exists, so this does
-          # not satisfy Gatekeeper — see the header note. Verify the seal here, so a signing
-          # problem fails the job instead of shipping a bundle macOS refuses to launch.
-          codesign --force --sign - "$app"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          tar -czf "$name" -C dist RustGrid.app
+          cp LICENSE THIRD_PARTY_NOTICES.md "$app/Contents/Resources/"
+          sh packaging/macos/sign.sh "$app"
+          tar -czf "$name" -C dist DeBe.app
           ls -lh "$name"
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
         run: |
           ver="${GITHUB_REF_NAME#v}"
-          name="RustGrid-${ver}-${{ matrix.platform }}.tar.gz"
-          tar -czf "$name" -C "target/${{ matrix.target }}/release" RustGrid
+          name="DeBe-${ver}-${{ matrix.platform }}.tar.gz"
+          cp LICENSE THIRD_PARTY_NOTICES.md "target/${{ matrix.target }}/release/"
+          tar -czf "$name" -C "target/${{ matrix.target }}/release" DeBe LICENSE THIRD_PARTY_NOTICES.md
           ls -lh "$name"
 
       - name: Upload archive
         uses: actions/upload-artifact@v4
         with:
-          name: RustGrid-${{ matrix.platform }}
-          path: RustGrid-*
+          name: DeBe-${{ matrix.platform }}
+          path: DeBe-*
           if-no-files-found: error
 
   release:
@@ -309,15 +319,14 @@ jobs:
       - name: Download archives
         uses: actions/download-artifact@v4
         with:
-          pattern: RustGrid-*
+          pattern: DeBe-*
           path: dist
           merge-multiple: true
 
       # The updater reads this static manifest instead of GitHub's rate-limited REST API (see
       # `crates/rustgrid-app/src/app/update.rs`). It is the only extra
       # asset beside the six archives: 关于's 更新日志 is read from the changelogs in the repository
-      # (both sources serve them as plain files), so the release page stays a download list.
-      # `sync-cnb.yml` re-mints the same manifest with CNB asset URLs for the mirror.
+      # (GitHub serves them as plain files), so the release page stays a download list.
       - name: Build the updater manifest
         run: |
           set -euo pipefail
@@ -375,49 +384,3 @@ jobs:
           body_path: release-notes.md
           draft: false
           prerelease: false
-
-  # Mirror the release (and the Git branches/tags) to CNB, which is the update source for users who
-  # cannot reach GitHub reliably. A failure here leaves the CNB mirror behind but never unpublishes
-  # the GitHub release — clients fall back to the GitHub manifest — and `Sync to CNB` can be
-  # dispatched again for the same tag.
-  mirror-cnb:
-    name: Mirror to CNB
-    needs: release
-    if: startsWith(github.ref, 'refs/tags/v') && github.repository == 'yisier/rustgrid'
-    uses: ./.github/workflows/sync-cnb.yml
-    with:
-      tag: ${{ github.ref_name }}
-    secrets:
-      CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
-
-  # Ask the Scoop bucket and Homebrew tap to refresh their manifests right away. Both
-  # repositories also poll for new releases on a schedule, so this job only saves the wait
-  # when the optional `DISTRIBUTION_TOKEN` secret is configured: a PAT (or fine-grained token)
-  # that can dispatch workflows on `yisier/scoop-rustgrid` and `yisier/homebrew-rustgrid`
-  # (Actions: write on those repositories). Without the secret the job skips with a warning,
-  # just like the CNB mirror above, and the scheduled runs catch up.
-  update-package-managers:
-    name: Update Scoop and Homebrew manifests
-    needs: release
-    if: startsWith(github.ref, 'refs/tags/v') && github.repository == 'yisier/rustgrid'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Dispatch manifest updates
-        env:
-          TOKEN: ${{ secrets.DISTRIBUTION_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${TOKEN:-}" ]; then
-            echo "::warning::DISTRIBUTION_TOKEN is not configured; the Scoop bucket and Homebrew tap will pick the release up on their next scheduled run."
-            exit 0
-          fi
-          for repo in yisier/scoop-rustgrid yisier/homebrew-rustgrid; do
-            curl -fsS -X POST \
-              -H "Authorization: Bearer ${TOKEN}" \
-              -H "Accept: application/vnd.github+json" \
-              -H "X-GitHub-Api-Version: 2022-11-28" \
-              "https://api.github.com/repos/${repo}/actions/workflows/update.yml/dispatches" \
-              -d '{"ref":"main"}'
-            echo "Dispatched update.yml on ${repo}"
-          done
-

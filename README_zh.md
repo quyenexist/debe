@@ -2,11 +2,11 @@
 
 # DeBe
 
-> 用 Rust 打造的 Navicat 风格 SQL、Redis 与 MongoDB 管理工具 —— 原生、轻量、零学习成本。
+> 用 Rust 打造的原生、轻量的 SQL、Redis 与 MongoDB 管理工具。
 
 DeBe 是一款使用 **Rust + GPUI** 构建的跨平台（Windows / macOS / Linux）SQL、Redis 与
-MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat，连接树、对象列表、工具栏和弹窗都与你
-熟悉的操作一致，迁移毫无成本。
+MongoDB 数据库管理工具。界面采用熟悉的桌面布局：左侧是连接树，标签页中是对象列表
+与数据网格，每项任务都有对应的工具栏。
 
 ## 界面预览
 
@@ -46,7 +46,7 @@ MongoDB 数据库管理工具。它的界面布局和交互习惯对齐 Navicat�
 ## 亮点
 
 - **原生，而非 WebView** —— GPUI 元素由 GPU 直接渲染，不依赖浏览器引擎，单个二进制。
-- **兼容 Navicat** —— 相同的连接树、对象面板、工具栏与弹窗。
+- **熟悉的布局** —— 连接树、对象面板、工具栏与弹窗，与常见的桌面数据库客户端一致。
 - **可扩展的驱动层** —— 驱动与引擎解耦，新增数据库无需改动界面。
 - **Apache-2.0** —— 允许免费商用。
 
@@ -117,7 +117,7 @@ cd debe
 cargo run -p rustgrid-app
 ```
 
-生成的二进制文件名为 `RustGrid`。
+生成的二进制文件名为 `DeBe`。
 
 在 Windows 上需要链接器和 C 编译器（sqlx 的 `ring` 依赖）。安装了 MSVC Build Tools 时
 默认工具链即可，否则请使用 GNU 工具链：
@@ -146,7 +146,7 @@ cargo run -p rustgrid-app
 - `crates/rustgrid-export` —— 表数据导出器（`.xlsx` / `.csv` / `.sql` / `.txt`）。
 - `crates/rustgrid-import` —— Excel / CSV / TXT 源文件读取。
 - `crates/rustgrid-config` —— 带版本号的设置 / 连接配置，以及加密的密钥存储。
-- `crates/rustgrid-app` —— GPUI 桌面应用（二进制 `RustGrid`）。
+- `crates/rustgrid-app` —— GPUI 桌面应用（二进制 `DeBe`）。
 
 ## 更新日志
 
@@ -154,7 +154,11 @@ cargo run -p rustgrid-app
 
 ## 开源协议
 
-采用 **Apache License 2.0** 协议，允许商用。完整协议文本见 [`LICENSE`](LICENSE)。
+DeBe 是 yisier 及贡献者开发的 [RustGrid](https://github.com/yisier/rustgrid) 的分支，不是 RustGrid
+官方版本，与其没有隶属或背书关系。
+
+采用 **Apache License 2.0** 协议，允许商用。完整协议文本见 [`LICENSE`](LICENSE)，图标来源与商标说明见
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ## 状态
 

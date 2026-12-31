@@ -1,5 +1,5 @@
 //! Windows resource embedding: the app icon plus a `VERSIONINFO` block so the produced
-//! `RustGrid.exe` shows the product name, description and version in Explorer's Properties
+//! `DeBe.exe` shows the product name, description and version in Explorer's Properties
 //! dialog instead of empty strings.
 
 fn main() {
@@ -57,8 +57,8 @@ BEGIN
       VALUE "CompanyName", "quyenexist"
       VALUE "FileDescription", "DeBe"
       VALUE "FileVersion", "{version}"
-      VALUE "InternalName", "RustGrid"
-      VALUE "OriginalFilename", "RustGrid.exe"
+      VALUE "InternalName", "DeBe"
+      VALUE "OriginalFilename", "DeBe.exe"
       VALUE "ProductName", "DeBe"
       VALUE "ProductVersion", "{version}"
     END
@@ -71,7 +71,7 @@ END
 "#
         );
 
-        let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("RustGrid.rc");
+        let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("DeBe.rc");
         std::fs::write(&out, script).expect("failed to write the generated resource script");
         embed_resource::compile(&out, embed_resource::NONE)
             .manifest_required()
