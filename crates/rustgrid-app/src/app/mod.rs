@@ -2123,6 +2123,8 @@ struct GridView {
     /// Whether this grid's body shows the document-store whole-page JSON view instead of the
     /// table (MongoDB collection pages; see `grid_document_view.rs`).
     document_view: bool,
+    /// The column shown as one JSON stream instead of the table (see `grid_json_column.rs`).
+    json_column: Option<grid_json_column::JsonColumnView>,
     /// The full documents of the page the JSON view shows, in page order (pretty Extended JSON).
     document_view_docs: Vec<String>,
     /// The `load_epoch` the cached documents belong to; `None` until they are loaded.
@@ -3617,6 +3619,7 @@ mod grid_fields;
 mod grid_fill;
 mod grid_find;
 mod grid_input;
+mod grid_json_column;
 mod grid_key;
 mod grid_menu;
 mod grid_scroll;
@@ -4979,7 +4982,7 @@ impl AppView {
         if current == Some(&layout) {
             return false;
         }
-        if layout.order.is_empty() && layout.hidden.is_empty() {
+        if layout.order.is_empty() && layout.hidden.is_empty() && layout.json.is_empty() {
             self.grid_field_layouts.remove(&key);
         } else {
             self.grid_field_layouts.insert(key, layout);

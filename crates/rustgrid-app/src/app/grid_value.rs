@@ -129,6 +129,10 @@ impl GridView {
             self.save_and_close_value_editor(window, cx);
             return;
         }
+        // The JSON stream has no cell cursor to edit under.
+        if self.document_view_active() {
+            return;
+        }
         let Some((row, col)) = self
             .state
             .selection
