@@ -35,11 +35,7 @@ fn required(key: &str) -> String {
 }
 
 fn scratch(tag: &str) -> String {
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|duration| duration.as_nanos())
-        .unwrap_or_default();
-    format!("rgp_{tag}_{:x}", (nanos as u64) & 0xffff_ffff)
+    format!("rgp_{tag}_{:x}", crate::form::now_nanos() & 0xffff_ffff)
 }
 
 /// Run a test body on the app's Tokio bridge from a synchronous `#[test]`. The runtime is created

@@ -745,13 +745,14 @@ fn clamp_u32(value: usize) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
 
     fn temp_path() -> std::path::PathBuf {
-        let unique = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap()
-            .as_nanos();
-        let dir = std::env::temp_dir().join(format!("rustgrid-rgbak-{unique}"));
+        // Parallel tests can read the same clock value, so a timestamp alone is not unique.
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let pid = std::process::id();
+        let unique = NEXT.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("rustgrid-rgbak-{pid}-{unique}"));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(format!("test.{FILE_EXTENSION}"))
     }
