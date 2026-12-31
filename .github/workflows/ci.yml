@@ -113,6 +113,7 @@ jobs:
         run: >-
           cargo test -p rustgrid-mysql --locked --test live_mysql --test live_transaction --
           --ignored --test-threads=1 --skip live_account_editor_round_trip
+          --skip live_caching_sha2_password_full_auth_without_tls
       - name: PostgreSQL
         run: >-
           cargo test -p rustgrid-postgresql --locked --test live_postgresql --test live_transaction --

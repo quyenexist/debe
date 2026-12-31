@@ -65,7 +65,8 @@ export default defineUserConfig({
       'guide/extensions.html',
       'guide/engines.html',
       'guide/settings.html',
-      'guide/shortcuts.html'
+      'guide/shortcuts.html',
+      'guide/faq.html'
     ];
     if (path.indexOf(base) !== 0) return;
     var rel = path.slice(base.length);

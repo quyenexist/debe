@@ -805,6 +805,7 @@ impl AppView {
                                             opened: existing.opened,
                                             expanded: existing.expanded,
                                             categories: existing.categories,
+                                            schema_categories: existing.schema_categories,
                                             expanded_schemas: existing.expanded_schemas,
                                             opened_schemas: existing.opened_schemas,
                                             schemas: existing.schemas,
@@ -823,6 +824,7 @@ impl AppView {
                                             opened: false,
                                             expanded,
                                             categories: Default::default(),
+                                            schema_categories: Default::default(),
                                             expanded_schemas: Default::default(),
                                             opened_schemas: Default::default(),
                                             schemas: None,
@@ -1377,7 +1379,9 @@ impl AppView {
                 && let Loadable::Loaded(databases) = &mut node.databases
                 && let Some(database) = databases.get_mut(database_index)
             {
-                database.categories.toggle(category);
+                database
+                    .categories_in_mut(schema.as_deref())
+                    .toggle(category);
                 if matches!(category, Category::Tables | Category::Views)
                     && matches!(database.tables, Loadable::Idle | Loadable::Failed(_))
                 {
@@ -1851,11 +1855,12 @@ impl AppView {
                 database.expanded_schemas.insert(schema.to_string());
             }
             if let Some((_, kind)) = &target.leaf {
+                let expansion = database.categories_in_mut(target.schema.as_deref());
                 match kind {
-                    ObjectLeafKind::Table => database.categories.tables = true,
-                    ObjectLeafKind::View => database.categories.views = true,
-                    ObjectLeafKind::Routine => database.categories.functions = true,
-                    ObjectLeafKind::Sequence => database.categories.sequences = true,
+                    ObjectLeafKind::Table => expansion.tables = true,
+                    ObjectLeafKind::View => expansion.views = true,
+                    ObjectLeafKind::Routine => expansion.functions = true,
+                    ObjectLeafKind::Sequence => expansion.sequences = true,
                 }
             }
             // A locate never reloads objects the tree already has; it only fills in what was
@@ -1978,6 +1983,7 @@ impl AppView {
                 for database in databases {
                     database.expanded = false;
                     database.categories = CategoryExpansion::default();
+                    database.schema_categories.clear();
                     database.expanded_schemas.clear();
                 }
             }
