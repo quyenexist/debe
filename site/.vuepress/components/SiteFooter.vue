@@ -39,7 +39,7 @@ const docLinks = computed(() => [
 
 <template>
   <footer v-if="compact" class="rg-docs-footer">
-    <span>Apache-2.0 · © 2026 yisier</span>
+    <span>{{ zh ? 'Apache-2.0 · 基于 yisier 的 RustGrid' : 'Apache-2.0 · Based on RustGrid by yisier' }}</span>
     <span class="rg-docs-footer__links">
       <a :href="repoUrl" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a :href="releasesUrl" target="_blank" rel="noopener noreferrer">{{ zh ? '版本发布' : 'Releases' }}</a>
@@ -84,7 +84,7 @@ const docLinks = computed(() => [
       </div>
 
       <div class="rg-footer__bottom">
-        <span>© 2026 yisier · Apache-2.0</span>
+        <span>{{ zh ? 'Apache-2.0 · 基于 yisier 的 RustGrid' : 'Apache-2.0 · Based on RustGrid by yisier' }}</span>
         <span class="rg-footer__mono">{{ zh ? '原生桌面 · 离线可用 · 单文件分发' : 'Native desktop · offline-first · single binary' }}</span>
       </div>
     </div>

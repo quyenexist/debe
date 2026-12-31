@@ -13,7 +13,7 @@
 	<string>en</string>
 	<!-- Must match the executable the workflow copies to Contents/MacOS. -->
 	<key>CFBundleExecutable</key>
-	<string>RustGrid</string>
+	<string>DeBe</string>
 	<!-- The bare name of Contents/Resources/AppIcon.icns (macOS appends the extension). -->
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>

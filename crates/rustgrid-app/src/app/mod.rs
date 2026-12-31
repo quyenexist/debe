@@ -74,7 +74,7 @@ use ui::{
 /// against a `.desktop` file, so without it the shell groups the window under a generic
 /// "Unknown" app and paints the default gear icon. It matches the `StartupWMClass` that desktop
 /// entries use for the app.
-pub(crate) const WINDOW_APP_ID: &str = "RustGrid";
+pub(crate) const WINDOW_APP_ID: &str = "DeBe";
 
 // Cell-navigation actions for the in-place grid editor. gpui-kit's `Root` binds `tab`/`shift-tab`
 // to focus traversal in the `"Root"` context, and key bindings run before `on_key_down`; binding
@@ -176,7 +176,7 @@ const WORKSPACE_CONTEXT: &str = "Workspace";
 // the menu's Quit item reuses the workspace's `Quit` action, so ⌘Q works from the menu too.
 gpui::actions!(appmenu, [OpenAboutMenu, OpenSettingsMenu]);
 
-/// The native OS application menu: without it macOS shows a bare "RustGrid" menu with nothing in
+/// The native OS application menu: without it macOS shows a bare "DeBe" menu with nothing in
 /// it (no About, no ⌘Q), since gpui never populates one on its own. One menu, named after the
 /// app, holds the three items every desktop app is expected to offer.
 fn build_app_menus() -> Vec<Menu> {
@@ -3221,12 +3221,9 @@ pub struct AppView {
     options_theme: ThemeSetting,
     /// The 常规 page's theme dropdown, built on the first Options open.
     theme_combo: Option<Entity<ComboBox>>,
-    /// Where the updater checks for and downloads a new release (选项 → 关于).
+    /// Upstream's update source setting. DeBe only updates from its own GitHub releases; the value is
+    /// carried so saving does not drop it from the shared `settings.json`.
     update_source: UpdateSource,
-    /// The staged 关于 page 更新源, applied on 确定 like every other Options setting.
-    options_update_source: UpdateSource,
-    /// The 关于 page's 更新源 dropdown, built on the first Options open.
-    update_source_combo: Option<Entity<ComboBox>>,
     /// The SQL editor font family; empty means the built-in default.
     editor_font_family: String,
     editor_font_size: u32,
@@ -3352,9 +3349,6 @@ pub struct AppView {
     update_progress: Option<(u64, Option<u64>)>,
     /// Whether the once-per-launch startup update check has been kicked off.
     update_checked: bool,
-    /// Identifies the newest update check: a check that finishes after the 更新源 choice started
-    /// another one is stale and must not overwrite the newer result.
-    update_check_serial: u64,
     /// Last data revision handed to the cached `TreePane` / `TabBar`, so they re-render only when
     /// what they read from `AppView` actually changed (they are embedded with `.cached`, which
     /// otherwise freezes them until they are explicitly notified).
@@ -3918,7 +3912,7 @@ impl AppView {
         if ConfigStore::new().is_ok_and(|c| c.root() == config.root()) {
             Self::start_mcp(&runtime, cx);
         }
-        // A later launch that was handed a file (dragging it onto RustGrid.exe) cannot open a
+        // A later launch that was handed a file (dragging it onto DeBe.exe) cannot open a
         // window of its own — the single-instance guard stops it — so it drops the path into a
         // small temp file for this instance to pick up (see `single_instance`). The file usually
         // does not exist, so the poll costs one failed `exists` check every 300 ms.
@@ -4000,7 +3994,7 @@ impl AppView {
             });
         }
         // The native OS application menu (see `build_app_menus`): About / Settings / Quit, since
-        // nothing else populates it and macOS otherwise shows a bare "RustGrid" entry with no ⌘Q.
+        // nothing else populates it and macOS otherwise shows a bare "DeBe" entry with no ⌘Q.
         {
             let weak = cx.weak_entity();
             (**cx).on_action(move |_: &OpenAboutMenu, cx: &mut App| {
@@ -4373,7 +4367,6 @@ impl AppView {
             language_combo: None,
             options_theme: theme_setting,
             theme_combo: None,
-            update_source_combo: None,
             editor_font_family: settings.editor_font_family.clone(),
             editor_font_size: settings.editor_font_size,
             nav_font_family: settings.nav_font_family.clone(),
@@ -4421,7 +4414,6 @@ impl AppView {
             options_max_result_rows: settings.max_result_rows.to_string(),
             options_max_result_rows_input: None,
             options_stop_on_error: settings.stop_on_error,
-            options_update_source: settings.update_source,
             options_copy_menu: None,
             options_highlight: None,
             options_shortcuts: settings.shortcuts.clone(),
@@ -4445,7 +4437,6 @@ impl AppView {
             update_notes: None,
             update_progress: None,
             update_checked: false,
-            update_check_serial: 0,
             tree_revision: 0,
             tab_revision: 0,
             tree_layout,
@@ -5740,7 +5731,6 @@ impl AppView {
             self.save_database_combo.as_ref(),
             self.language_combo.as_ref(),
             self.theme_combo.as_ref(),
-            self.update_source_combo.as_ref(),
             self.editor_font_combo.as_ref(),
             self.editor_size_combo.as_ref(),
             self.nav_font_combo.as_ref(),

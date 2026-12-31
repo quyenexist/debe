@@ -2,7 +2,7 @@
 
 ## How is DeBe related to RustGrid?
 
-DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid), an open-source database client under the Apache 2.0 license. DeBe adds the features listed under **Only in DeBe** in this guide and takes fixes from RustGrid. Report problems with DeBe in the DeBe repository.
+DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid), an open-source database client under the Apache 2.0 license. DeBe adds the features listed under **Only in DeBe** in this guide and takes fixes from RustGrid. It is not an official RustGrid build. Report problems with DeBe in the DeBe repository.
 
 ## Where can I download DeBe?
 

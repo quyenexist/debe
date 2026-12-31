@@ -2,7 +2,7 @@
 //! real servers and the `RUSTGRID_PASTE_*` variables, for example:
 //!
 //! ```text
-//! cargo test -p rustgrid-app --bin RustGrid table_transfer_live -- --ignored --nocapture
+//! cargo test -p rustgrid-app --bin DeBe table_transfer_live -- --ignored --nocapture
 //! ```
 
 use std::collections::BTreeMap;

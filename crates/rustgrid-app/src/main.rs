@@ -32,7 +32,7 @@ use crate::assets::Assets;
 use crate::runtime::Runtime;
 
 fn main() {
-    // Dropping a file (a SQLite database or a `.sql` script) onto RustGrid.exe launches the
+    // Dropping a file (a SQLite database or a `.sql` script) onto DeBe.exe launches the
     // executable with the file as its argument; the running copy opens it when one exists, so a
     // second process never starts.
     let startup_paths: Vec<std::path::PathBuf> = std::env::args_os()

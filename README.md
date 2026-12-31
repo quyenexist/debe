@@ -2,12 +2,11 @@ English | [简体中文](README_zh.md)
 
 # DeBe
 
-> A Navicat-style SQL, Redis and MongoDB GUI built in Rust — native, lightweight, zero learning curve.
+> A native, lightweight SQL, Redis and MongoDB GUI built in Rust.
 
 DeBe is a cross-platform (Windows / macOS / Linux) database management tool for SQL, Redis and
-MongoDB, built with **Rust + GPUI**. Its layout and interactions follow Navicat, so switching costs
-nothing: the connection tree, object lists, toolbars and dialogs all behave the way you already
-expect.
+MongoDB, built with **Rust + GPUI**. It uses the familiar desktop layout: a connection tree on
+the left, object lists and data grids in tabs, and toolbars for each task.
 
 ## Screenshots
 
@@ -47,7 +46,8 @@ Click a screenshot to view it full size.
 ## Highlights
 
 - **Native, not a WebView** — GPU-rendered GPUI elements, no browser engine, a single binary.
-- **Navicat-compatible** — the same connection tree, object panes, toolbars and dialogs.
+- **Familiar layout** — a connection tree, object panes, toolbars and dialogs, like other desktop
+  database clients.
 - **Extensible drivers** — an engine-agnostic driver layer; new engines never touch the UI.
 - **Apache-2.0** — free for commercial use.
 
@@ -127,7 +127,7 @@ cd debe
 cargo run -p rustgrid-app
 ```
 
-The produced binary is named `RustGrid`.
+The produced binary is named `DeBe`.
 
 On Windows a linker and C compiler are required (for sqlx's `ring`). With MSVC Build Tools
 installed the default toolchain works; otherwise use the GNU toolchain:
@@ -159,7 +159,7 @@ cargo run -p rustgrid-app
 - `crates/rustgrid-export` — table-data exporters (`.xlsx` / `.csv` / `.sql` / `.txt`).
 - `crates/rustgrid-import` — Excel / CSV / TXT source readers.
 - `crates/rustgrid-config` — versioned settings/profiles and encrypted secret storage.
-- `crates/rustgrid-app` — the GPUI desktop application (binary `RustGrid`).
+- `crates/rustgrid-app` — the GPUI desktop application (binary `DeBe`).
 
 ## Changelog
 
@@ -167,10 +167,12 @@ Every release and what changed in it: [`CHANGELOG.md`](CHANGELOG.md) ([简体中
 
 ## License
 
-DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid) by yisier and contributors.
+DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid) by yisier and contributors. It is
+not an official RustGrid build and is not affiliated with or endorsed by RustGrid.
 
 Licensed under the **Apache License, Version 2.0**. Commercial use is permitted. See the
-[`LICENSE`](LICENSE) file for the full text.
+[`LICENSE`](LICENSE) file for the full text. Icon sources and trademarks are listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Status
 
