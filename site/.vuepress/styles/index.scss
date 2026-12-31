@@ -392,7 +392,7 @@ svg {
   margin: 14px 0;
 }
 
-.rg-prose.rg-prose a:not(.header-anchor):not(.rg-ad-link) {
+.rg-prose.rg-prose a:not(.header-anchor) {
   color: var(--rg-accent-text);
   text-decoration: underline;
   text-decoration-color: var(--rg-accent-line);
@@ -403,15 +403,9 @@ svg {
     text-decoration-color 0.14s ease;
 }
 
-.rg-prose.rg-prose a:not(.header-anchor):not(.rg-ad-link):hover {
+.rg-prose.rg-prose a:not(.header-anchor):hover {
   color: var(--rg-accent-hover);
   text-decoration-color: currentColor;
-}
-
-/* Embedded widgets bring their own link styling; undo the theme's default underline. */
-.rg-prose.rg-prose a.rg-ad-link,
-.rg-prose.rg-prose a.rg-ad-link:hover {
-  text-decoration: none;
 }
 
 .rg-prose.rg-prose strong {
@@ -629,11 +623,7 @@ svg {
   margin: 26px 0 30px;
 }
 
-.rg-prose .rg-ad {
-  margin: 26px 0 30px;
-}
-
-/* Code blocks (kept for future pages even though the guide has none today) */
+/* Code blocks */
 .rg-prose.rg-prose div[class*='language-'] {
   margin: 22px 0;
   border-radius: 12px;

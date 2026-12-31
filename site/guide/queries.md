@@ -35,11 +35,7 @@ The query editor is a full SQL workspace: write, format, run and keep results as
 - **Queries** lists saved queries with name, connection and database columns. The list follows the tree selection: a database shows its queries, a connection shows all of its databases, and any other selection shows everything. Click a header to sort, double-click to open, **F2** to rename and the toolbar to delete.
 - Saved queries live under the configuration directory's `queries/` folder and are restored with the same connection when possible.
 
-## Query history
-
-**History** in the query toolbar (`Ctrl+Shift+H`, `Cmd+Shift+H` on macOS) lists the queries you ran, newest first, with the time, connection, database, duration and whether they failed. Type to search, then press **Enter** or click to open one in a new tab; it does not run until you run it.
-
-The history stays on this computer in `query-history.jsonl` in the configuration directory. Statements that contain passwords and scripts over 64 KB are not recorded. **Clear History** deletes it.
+Queries you ran are listed under **History**; see [Query history](./query-history.md).
 
 ## Group queries
 

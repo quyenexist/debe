@@ -1,13 +1,10 @@
 import { defineClientConfig } from 'vuepress/client'
-import AdSlot from './components/AdSlot.vue'
 import SiteLayout from './layouts/Layout.vue'
 import NotFound from './layouts/NotFound.vue'
 import './styles/index.scss'
 
 export default defineClientConfig({
-  enhance({ app, router }) {
-    app.component('AdSlot', AdSlot)
-
+  enhance({ router }) {
     // Remember the language the visitor is actually on. The inline script in the site head uses
     // this preference when opening English documentation links.
     if (typeof window !== 'undefined') {

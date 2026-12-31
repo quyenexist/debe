@@ -1,6 +1,6 @@
 export type Locale = 'en' | 'zh'
 
-export type GuideGroupId = 'start' | 'data' | 'operations' | 'objects' | 'reference'
+export type GuideGroupId = 'start' | 'data' | 'operations' | 'objects' | 'debe' | 'reference'
 
 export interface GuideLink {
   text: string
@@ -53,6 +53,16 @@ export const GUIDE_GROUPS: Record<Locale, GuideGroup[]> = {
       ],
     },
     {
+      id: 'debe',
+      text: 'Only in DeBe',
+      items: [
+        { text: 'Transactions', link: '/guide/transactions.html' },
+        { text: 'Query history', link: '/guide/query-history.html' },
+        { text: 'Password encryption key', link: '/guide/password-key.html' },
+        { text: 'MCP for AI clients', link: '/guide/mcp.html' },
+      ],
+    },
+    {
       id: 'reference',
       text: 'Reference',
       items: [
@@ -99,6 +109,16 @@ export const GUIDE_GROUPS: Record<Locale, GuideGroup[]> = {
         { text: '函数与存储过程', link: '/zh/guide/functions.html' },
         { text: '用户与权限', link: '/zh/guide/users.html' },
         { text: '扩展（PostgreSQL）', link: '/zh/guide/extensions.html' },
+      ],
+    },
+    {
+      id: 'debe',
+      text: 'DeBe 独有功能',
+      items: [
+        { text: '事务', link: '/zh/guide/transactions.html' },
+        { text: '查询历史', link: '/zh/guide/query-history.html' },
+        { text: '密码加密密钥', link: '/zh/guide/password-key.html' },
+        { text: 'AI 客户端 MCP', link: '/zh/guide/mcp.html' },
       ],
     },
     {
