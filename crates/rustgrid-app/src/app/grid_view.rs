@@ -1,7 +1,9 @@
 use std::ops::Range;
 
 use super::grid::{make_page_input, row_origin};
+use super::grid_document_view::JsonSyntaxStyles;
 use super::grid_fields::make_field_filter_search_input;
+use super::grid_json_column::json_cell_highlights;
 use super::*;
 use gpui::{AnyView, App, HitboxBehavior};
 use gpui_kit::component::empty::{
@@ -158,6 +160,7 @@ impl GridView {
             key_string_error: None,
             document_request: None,
             document_view: false,
+            json_column: None,
             document_view_docs: Vec::new(),
             document_view_page: None,
             document_view_requested: None,
@@ -364,6 +367,7 @@ impl GridView {
 
 impl Render for GridView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
+        self.sync_json_column();
         self.prepare_frame(window, cx);
         if self.document_view_active() {
             return self.render_document_view(window, cx);
@@ -639,6 +643,10 @@ impl Render for GridView {
         );
         let data_rows = rows.len();
         let column_count = widths.len();
+        let json_columns: Vec<usize> = (0..column_count)
+            .filter(|column| !key_page && self.is_json_column(*column))
+            .collect();
+        let json_styles = JsonSyntaxStyles::from_app(cx);
         // The fill handle sits on the active selection's bottom-right cell (Excel's 自动填充).
         let fill_anchor = if !key_page && self.state.editable && self.cell_editor.is_none() {
             self.state.selection.as_ref().map(|selection| {
@@ -745,7 +753,7 @@ impl Render for GridView {
                                         .w(px(GRID_GUTTER_WIDTH))
                                         .flex_none()
                                         .bg(rgb(if row_selected {
-                                            theme.grid_selection_bg
+                                            theme.cell_selected_bg
                                         } else if insert.is_some() {
                                             theme.cell_edit_bg
                                         } else {
@@ -760,11 +768,7 @@ impl Render for GridView {
                                                     .w(px(7.0))
                                                     .h(px(7.0))
                                                     .flex_none()
-                                                    .text_color(rgb(if row_selected {
-                                                        theme.grid_selection_text
-                                                    } else {
-                                                        theme.primary
-                                                    })),
+                                                    .text_color(rgb(theme.primary)),
                                             )
                                         })
                                         .when(insert.is_some(), move |gutter| {
@@ -772,11 +776,7 @@ impl Render for GridView {
                                                 div()
                                                     .text_size(px(12.0))
                                                     .font_weight(FontWeight::BOLD)
-                                                    .text_color(rgb(if row_selected {
-                                                        theme.grid_selection_text
-                                                    } else {
-                                                        theme.primary
-                                                    }))
+                                                    .text_color(rgb(theme.primary))
                                                     .child("*"),
                                             )
                                         }),
@@ -808,7 +808,7 @@ impl Render for GridView {
                             let cell_background = if editing_here || pressing_here {
                                 theme.input_bg
                             } else if selected {
-                                theme.grid_selection_bg
+                                theme.cell_selected_bg
                             } else if fill_drag
                                 .as_ref()
                                 .is_some_and(|drag| drag.previews(row_index, index))
@@ -983,9 +983,6 @@ impl Render for GridView {
                             if editing_here || pressing_here {
                                 // The in-place editor reads as a normal field, not as a null cell.
                                 cell_element = cell_element.text_color(rgb(theme.text));
-                            } else if selected {
-                                cell_element =
-                                    cell_element.text_color(rgb(theme.grid_selection_text));
                             } else if is_null {
                                 cell_element = cell_element
                                     .text_color(rgb(theme.text_null))
@@ -1057,14 +1054,19 @@ impl Render for GridView {
                                                                 .into(),
                                                             ),
                                                             // The highlighted run sits on an amber
-                                                            // fill even when its cell is selected (whose
-                                                            // text is white), so keep it dark.
+                                                            // fill in either theme, so keep it dark.
                                                             color: Some(rgb(0x1c1917).into()),
                                                             ..Default::default()
                                                         },
                                                     )
                                                 })
                                                 .collect();
+                                        text = text.child(
+                                            StyledText::new(display).with_highlights(highlights),
+                                        );
+                                    } else if json_columns.contains(&index) && !is_null {
+                                        let highlights =
+                                            json_cell_highlights(&display, &json_styles);
                                         text = text.child(
                                             StyledText::new(display).with_highlights(highlights),
                                         );

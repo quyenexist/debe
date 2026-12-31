@@ -2509,6 +2509,7 @@ impl AppView {
             field_layout: GridFieldLayout {
                 order: layout.order,
                 hidden: layout.hidden.into_iter().collect(),
+                json: layout.json.into_iter().collect(),
             },
             column_order: Vec::new(),
             visible_columns: 0,

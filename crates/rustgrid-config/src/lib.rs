@@ -24,7 +24,7 @@ const CURRENT_VERSION: u32 = 3;
 /// loading one drops that old default (a value the user chose differently is kept).
 const DROP_OLD_QUERY_TIMEOUT_BEFORE: u32 = 3;
 const PROFILES_FILE: &str = "connections.json";
-const SETTINGS_VERSION: u32 = 24;
+const SETTINGS_VERSION: u32 = 25;
 const SETTINGS_FILE: &str = "settings.json";
 /// The settings version that introduced 保留对象搜索 as a deliberate choice. Files written before
 /// it kept the old `false` default, so loading turns the switch on once; a file that version or
@@ -284,6 +284,9 @@ pub struct FieldLayout {
     /// The fields currently hidden from the grid.
     #[serde(default)]
     pub hidden: Vec<String>,
+    /// The fields whose cells are coloured as JSON.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub json: Vec<String>,
 }
 
 /// One detail list's remembered default sort: the stable column id and whether it runs descending.
@@ -1787,6 +1790,7 @@ mod tests {
             FieldLayout {
                 order: vec!["name".to_string(), "rows".to_string()],
                 hidden: vec!["rows".to_string()],
+                json: vec!["name".to_string()],
             },
         );
         settings.object_list_sorts.insert(

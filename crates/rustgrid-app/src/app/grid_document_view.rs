@@ -97,17 +97,17 @@ pub(super) fn document_text_layout(text: String) -> DocumentTextLayout {
 /// Syntax colours for JSON, read from the kit's active highlight theme so keys, strings, numbers
 /// and punctuation match the rest of the app's JSON editors.
 #[derive(Clone, Copy, Default)]
-struct JsonSyntaxStyles {
-    property: Option<HighlightStyle>,
-    string: Option<HighlightStyle>,
-    number: Option<HighlightStyle>,
-    boolean: Option<HighlightStyle>,
-    null: Option<HighlightStyle>,
-    punctuation: Option<HighlightStyle>,
+pub(super) struct JsonSyntaxStyles {
+    pub(super) property: Option<HighlightStyle>,
+    pub(super) string: Option<HighlightStyle>,
+    pub(super) number: Option<HighlightStyle>,
+    pub(super) boolean: Option<HighlightStyle>,
+    pub(super) null: Option<HighlightStyle>,
+    pub(super) punctuation: Option<HighlightStyle>,
 }
 
 impl JsonSyntaxStyles {
-    fn from_app(cx: &App) -> Self {
+    pub(super) fn from_app(cx: &App) -> Self {
         let theme = gpui_kit::component::Theme::global(cx);
         let highlight = theme.highlight_theme.as_ref();
         let first = |names: &[&str]| names.iter().find_map(|name| highlight.style(name));
@@ -125,7 +125,7 @@ impl JsonSyntaxStyles {
 /// Colour one line of pretty/compact JSON: a tiny scanner covering exactly the tokens the page
 /// view paints (strings, property keys, numbers, `true`/`false`, `null`, punctuation). Only the
 /// visible lines are scanned, so a multi-megabyte page costs nothing while scrolling.
-fn json_line_highlights(
+pub(super) fn json_line_highlights(
     line: &str,
     styles: &JsonSyntaxStyles,
 ) -> Vec<(Range<usize>, HighlightStyle)> {
@@ -299,7 +299,7 @@ impl GridView {
 
     /// Whether this grid's body currently shows the whole-page JSON view.
     pub(super) fn document_view_active(&self) -> bool {
-        self.document_view && self.document_view_available()
+        self.json_column.is_some() || (self.document_view && self.document_view_available())
     }
 
     /// Switch the grid body between the table and the whole-page JSON view. The table's rows,
@@ -311,36 +311,17 @@ impl GridView {
         window: &mut Window,
         cx: &mut Context<'_, Self>,
     ) {
-        if !self.document_view_available() || self.document_view == json {
+        if !self.document_view_available() {
+            return;
+        }
+        // A single column's stream is left first, whichever way the switch goes.
+        self.close_json_column(window, cx);
+        if self.document_view == json {
             return;
         }
         if json {
-            // A click on the switch commits the in-place editor first, exactly like clicking
-            // another cell; anything still unsaved then blocks the switch.
-            if self.cell_editor.is_some() {
-                self.finish_cell_editor(cx);
-            }
-            if self.has_pending_changes()
-                || self.saving
-                || self.busy.is_some()
-                || self.value_editor_dirty(cx)
-            {
-                self.show_toast(ToastKind::Info, t!("info.form.save_first").to_string(), cx);
+            if !self.leave_table_for_json(cx) {
                 return;
-            }
-            // Close cell-bound transient UI; none of it means anything over the document stream.
-            // Dropping the value editor is safe: its dirty state just blocked the switch.
-            self.value_editor = None;
-            self.value_editor_resize = None;
-            self.date_picker = None;
-            self.enum_menu = None;
-            self.field_filter_open = false;
-            if let Some(app) = self.app.upgrade() {
-                app.update(cx, |app, cx| {
-                    if app.form_open {
-                        app.toggle_form(cx);
-                    }
-                });
             }
             // Re-entering the view after a failed load retries instead of showing the old error.
             if self.document_view_page != Some(self.load_epoch)
@@ -366,6 +347,39 @@ impl GridView {
         cx.notify();
     }
 
+    /// Get the table ready to be replaced by a JSON stream. Returns `false` (after telling the
+    /// user) while something is unsaved.
+    pub(super) fn leave_table_for_json(&mut self, cx: &mut Context<'_, Self>) -> bool {
+        // The gesture commits the in-place editor first, exactly like clicking another cell;
+        // anything still unsaved then blocks the switch.
+        if self.cell_editor.is_some() {
+            self.finish_cell_editor(cx);
+        }
+        if self.has_pending_changes()
+            || self.saving
+            || self.busy.is_some()
+            || self.value_editor_dirty(cx)
+        {
+            self.show_toast(ToastKind::Info, t!("info.form.save_first").to_string(), cx);
+            return false;
+        }
+        // Close cell-bound transient UI; none of it means anything over the document stream.
+        // Dropping the value editor is safe: its dirty state just blocked the switch.
+        self.value_editor = None;
+        self.value_editor_resize = None;
+        self.date_picker = None;
+        self.enum_menu = None;
+        self.field_filter_open = false;
+        if let Some(app) = self.app.upgrade() {
+            app.update(cx, |app, cx| {
+                if app.form_open {
+                    app.toggle_form(cx);
+                }
+            });
+        }
+        true
+    }
+
     /// The page request the grid's rows came from: same filter, sort and slice as `fetch_page`,
     /// so the whole-page documents describe exactly the rows on screen.
     fn document_view_request(&self) -> PageRequest {
@@ -379,7 +393,8 @@ impl GridView {
     /// none for this page load yet. One request per `load_epoch`; a late response is dropped, and
     /// a failed request stays failed until a refresh (a new `load_epoch`) or a retry.
     pub(super) fn ensure_document_view_documents(&mut self, cx: &mut Context<'_, Self>) {
-        if !self.document_view_active() {
+        // A single column's stream is built from the rows the grid already holds.
+        if self.json_column.is_some() || !self.document_view_active() {
             return;
         }
         let generation = self.load_epoch;
@@ -406,7 +421,9 @@ impl GridView {
             };
             let _ = this.update(cx, |grid, cx| {
                 // A newer page load (or another retry) owns the view now.
-                if grid.document_view_requested != Some(generation) || grid.load_epoch != generation
+                if grid.json_column.is_some()
+                    || grid.document_view_requested != Some(generation)
+                    || grid.load_epoch != generation
                 {
                     return;
                 }
@@ -437,11 +454,12 @@ impl GridView {
     /// Rebuild the flat JSON stream, its line index and the horizontal extent for the current
     /// documents and 格式化 state. Called once per page load and per 格式化 toggle — never per
     /// frame — so a large page is only joined once.
-    fn rebuild_document_view_text(&mut self) {
-        let layout = document_text_layout(page_documents_text(
-            &self.document_view_docs,
-            self.document_view_formatted,
-        ));
+    pub(super) fn rebuild_document_view_text(&mut self) {
+        let formatted = self.document_view_formatted;
+        let text = self
+            .json_column_text(formatted)
+            .unwrap_or_else(|| page_documents_text(&self.document_view_docs, formatted));
+        let layout = document_text_layout(text);
         self.document_view_text = Arc::new(layout.text);
         self.document_view_lines = Arc::new(layout.lines);
         self.document_view_max_columns = layout.max_columns;
@@ -1281,7 +1299,8 @@ impl GridView {
         let error = self.document_view_error.clone();
         let loading = self.is_busy()
             || (self.document_view_requested == Some(generation) && !loaded && error.is_none());
-        let count = if loaded {
+        let json_column = self.json_column.as_ref().map(|view| view.name.clone());
+        let count = if loaded && json_column.is_none() {
             self.document_view_docs.len()
         } else {
             self.state.rows.len()
@@ -1305,6 +1324,12 @@ impl GridView {
             .min_h(px(0.0));
         let weak = self.self_weak.clone();
         let formatted = self.document_view_formatted;
+        let in_column = json_column.is_some();
+        let count_label = if in_column {
+            t!("grid.json_view.row_count", count = count).to_string()
+        } else {
+            t!("grid.json_view.count", count = count).to_string()
+        };
         body = body.child(
             div()
                 .flex()
@@ -1325,19 +1350,33 @@ impl GridView {
                         .items_center()
                         .gap_2()
                         .min_w(px(0.0))
+                        .when(in_column, |strip| {
+                            strip.child(ui::popup_button(
+                                "grid-json-back",
+                                t!("grid.json_view.back").to_string(),
+                                false,
+                                theme,
+                                cx.listener(|this, _event, window, cx| {
+                                    this.close_json_column(window, cx)
+                                }),
+                            ))
+                        })
                         .child(
                             div()
-                                .font_family("Consolas")
+                                .min_w(px(0.0))
+                                .truncate()
+                                .when(!in_column, |label| label.font_family("Consolas"))
                                 .text_size(px(11.0))
                                 .text_color(rgb(theme.text_muted))
-                                .child("json"),
+                                .child(json_column.unwrap_or_else(|| "json".to_string())),
                         )
                         .child(
                             div()
                                 .text_size(px(11.0))
                                 .text_color(rgb(theme.text_muted))
                                 .whitespace_nowrap()
-                                .child(t!("grid.json_view.count", count = count).to_string()),
+                                .flex_none()
+                                .child(count_label),
                         ),
                 )
                 .child(
@@ -1385,7 +1424,7 @@ impl GridView {
         if let Some(error) = error {
             content = content.child(self.render_document_view_error(theme, error));
         } else if loaded {
-            if self.document_view_docs.is_empty() || self.document_view_lines.is_empty() {
+            if count == 0 || self.document_view_lines.is_empty() {
                 content = content.child(document_view_empty(theme));
             } else {
                 content = content.child(self.render_document_view_lines(window, theme, cx));
@@ -1474,6 +1513,8 @@ impl GridView {
         let line_count = self.document_view_lines.len();
         let text = self.document_view_text.clone();
         let lines = self.document_view_lines.clone();
+        // A column's stream numbers the rows its values come from, not the lines.
+        let row_lines = self.json_column.as_ref().map(|view| view.row_lines.clone());
         let styles = JsonSyntaxStyles::from_app(cx);
         let line_number_size = (font_size - 1.0).max(9.0);
         let muted = theme.text_muted;
@@ -1559,7 +1600,13 @@ impl GridView {
                                     .text_size(px(line_number_size))
                                     .text_color(rgb(muted))
                                     .whitespace_nowrap()
-                                    .child((row + 1).to_string()),
+                                    .child(match &row_lines {
+                                        None => (row + 1).to_string(),
+                                        Some(starts) => starts
+                                            .binary_search(&row)
+                                            .map(|index| (index + 1).to_string())
+                                            .unwrap_or_default(),
+                                    }),
                             )
                             .child(
                                 div()

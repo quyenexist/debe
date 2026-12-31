@@ -1065,6 +1065,9 @@ pub struct GridFieldLayout {
     pub order: Vec<String>,
     /// The hidden field names.
     pub hidden: BTreeSet<String>,
+    /// The fields whose cells are coloured as JSON. Presentation only: it moves no field, so it
+    /// does not count as a configured layout.
+    pub json: BTreeSet<String>,
 }
 
 impl GridFieldLayout {
@@ -1187,7 +1190,11 @@ impl GridFieldLayout {
                 .min(order.len());
             order.insert(position, name.clone());
         }
-        Self { order, hidden }
+        Self {
+            order,
+            hidden,
+            json: self.json.clone(),
+        }
     }
 
     /// Show or hide one field.
@@ -2051,6 +2058,7 @@ mod tests {
         let layout = GridFieldLayout {
             order: vec!["c".to_string(), "a".to_string(), "b".to_string()],
             hidden: hidden(&["a"]),
+            ..Default::default()
         };
         let (permutation, visible) =
             layout.permutation_with_frozen(&columns(&["a", "b", "c"]), &[]);
@@ -2064,6 +2072,7 @@ mod tests {
         let layout = GridFieldLayout {
             order: vec!["a".to_string(), "b".to_string()],
             hidden: hidden(&["a", "b"]),
+            ..Default::default()
         };
         let (permutation, visible) = layout.permutation_with_frozen(&columns(&["a", "b"]), &[]);
         assert_eq!(permutation, vec![0, 1]);
@@ -2128,6 +2137,7 @@ mod tests {
         let layout = GridFieldLayout {
             order: vec!["a".to_string(), "b".to_string(), "c".to_string()],
             hidden: hidden(&["b"]),
+            ..Default::default()
         };
         let table = columns(&["a", "b", "c"]);
         let frozen = vec!["b".to_string(), "c".to_string()];
@@ -2143,6 +2153,7 @@ mod tests {
         let layout = GridFieldLayout {
             order: vec!["b".to_string(), "gone".to_string()],
             hidden: BTreeSet::new(),
+            ..Default::default()
         };
         assert_eq!(
             layout.resolved_order(&columns(&["a", "b", "c"])),
@@ -2158,6 +2169,7 @@ mod tests {
             GridFieldLayout {
                 order: vec!["a".to_string(), "b".to_string()],
                 hidden: BTreeSet::new(),
+                ..Default::default()
             }
             .is_default(&table)
         );
@@ -2165,6 +2177,7 @@ mod tests {
             !GridFieldLayout {
                 order: vec!["b".to_string(), "a".to_string()],
                 hidden: BTreeSet::new(),
+                ..Default::default()
             }
             .is_default(&table)
         );
@@ -2172,6 +2185,7 @@ mod tests {
             !GridFieldLayout {
                 order: vec!["a".to_string(), "b".to_string()],
                 hidden: hidden(&["a"]),
+                ..Default::default()
             }
             .is_default(&table)
         );
@@ -2214,6 +2228,19 @@ mod tests {
         only.order = only.resolved_order(&single);
         only.invert_visibility();
         assert!(only.hidden.is_empty());
+    }
+
+    #[test]
+    fn json_columns_survive_a_reorder_and_do_not_configure_the_layout() {
+        let table = columns(&["a", "b"]);
+        let layout = GridFieldLayout {
+            json: hidden(&["b"]),
+            ..Default::default()
+        };
+        assert!(layout.is_default(&table));
+        let order = ["b".to_string(), "a".to_string()];
+        let moved = layout.with_display_order(&order, BTreeSet::new(), &[], &table);
+        assert_eq!(moved.json, hidden(&["b"]));
     }
 
     #[test]

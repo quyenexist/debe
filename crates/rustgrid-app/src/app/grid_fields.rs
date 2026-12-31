@@ -502,6 +502,7 @@ impl GridView {
         FieldLayout {
             order: self.state.field_layout.order.clone(),
             hidden: self.state.field_layout.hidden.iter().cloned().collect(),
+            json: self.state.field_layout.json.iter().cloned().collect(),
         }
     }
 

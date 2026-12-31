@@ -2026,6 +2026,9 @@ impl AppView {
                     let for_unfreeze = grid.clone();
                     let for_unfreeze_all = grid.clone();
                     let for_hide = grid.clone();
+                    let for_json = grid.clone();
+                    let for_json_view = grid.clone();
+                    let is_json = grid.read(cx).is_json_column(column);
                     let for_refresh = grid.clone();
                     let refresh_shortcut = self.command_shortcut_label("grid.refresh", os);
                     // 筛选 opens the WHERE panel with this field already added, the way Navicat's
@@ -2132,6 +2135,62 @@ impl AppView {
                             t!("grid.hide_column").to_string(),
                         )
                     });
+                    if valid {
+                        items = items
+                            .child(PopupMenuItem::separator())
+                            .child(self.context_item(
+                                "grid-head-json",
+                                if is_json {
+                                    t!("grid.json_column_off").to_string()
+                                } else {
+                                    t!("grid.json_column_on").to_string()
+                                },
+                                cx.listener(move |this, _event, _window, cx| {
+                                    this.context_menu = None;
+                                    // Stored from here for the same reason as 隐藏列 above.
+                                    let (table_key, layout) = for_json.update(cx, |grid, cx| {
+                                        grid.toggle_json_column(column, cx);
+                                        let state = &grid.state;
+                                        // A query result has no table to remember this for.
+                                        let table_key = (state.sql.is_none()
+                                            && !state.connection_id.is_empty())
+                                        .then(|| {
+                                            (
+                                                state.connection_id.clone(),
+                                                state.database.clone(),
+                                                state.table.clone(),
+                                            )
+                                        });
+                                        (table_key, grid.field_layout_snapshot())
+                                    });
+                                    if let Some((connection_id, database, table)) = table_key {
+                                        this.set_field_layout(
+                                            &connection_id,
+                                            &database,
+                                            &table,
+                                            layout,
+                                        );
+                                    }
+                                    cx.notify();
+                                }),
+                            ))
+                            .child(self.context_item(
+                                "grid-head-json-view",
+                                t!("grid.json_column_view").to_string(),
+                                cx.listener(move |this, _event, window, cx| {
+                                    this.context_menu = None;
+                                    // Deferred: opening closes the row form through `AppView`,
+                                    // which this listener is already updating.
+                                    let grid = for_json_view.clone();
+                                    window.defer(cx, move |window, cx| {
+                                        grid.update(cx, |grid, cx| {
+                                            grid.open_json_column(column, window, cx)
+                                        });
+                                    });
+                                    cx.notify();
+                                }),
+                            ));
+                    }
                     items = items
                         .child(PopupMenuItem::separator())
                         .child(if let Some(name) = column_name {

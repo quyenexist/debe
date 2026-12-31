@@ -149,6 +149,7 @@ pub(super) fn default_table_layout() -> FieldLayout {
             .iter()
             .map(|column| column.id().to_string())
             .collect(),
+        ..Default::default()
     }
 }
 
@@ -186,6 +187,7 @@ pub(super) fn merge_table_layout(layout: &FieldLayout) -> FieldLayout {
     FieldLayout {
         order: order.iter().map(|column| column.id().to_string()).collect(),
         hidden,
+        ..Default::default()
     }
 }
 
@@ -711,6 +713,7 @@ mod tests {
                 "name".to_string(),
             ],
             hidden: vec!["rows".to_string(), "bogus".to_string()],
+            ..Default::default()
         };
         let merged = merge_table_layout(&stored);
         assert_eq!(
@@ -733,6 +736,7 @@ mod tests {
         let stored = FieldLayout {
             order: TABLE_COLUMNS.iter().map(|c| c.id().to_string()).collect(),
             hidden: TABLE_COLUMNS.iter().map(|c| c.id().to_string()).collect(),
+            ..Default::default()
         };
         let merged = merge_table_layout(&stored);
         assert!(!visible_table_columns(&merged).is_empty());
