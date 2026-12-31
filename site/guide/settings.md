@@ -1,120 +1,67 @@
 # Settings
 
-Open **Options** from the gear in the title bar. The window keeps its changes as a draft until **Apply** or **OK**; **Cancel** discards them, **Reset All to Defaults** restores every page's built-in values, and each page's **Reset to Defaults** restores only that page.
+Click the gear in the title bar to open **Options**.
 
 ![Options, General page](./assets/en/settings.png)
 
-The window itself is deliberately terse: each row shows only the option's name and its control. The notes below explain what each option does.
+Changes wait until you click **Apply** or **OK**. **Reset to Defaults** resets the page you are on, and **Reset All to Defaults** resets every page.
 
 ## General
 
-Configures the interface language, start-up/workspace behaviour and the data directory.
-
-### Interface language
-
-- **Interface language** changes the display language of menus and messages immediately. English, Simplified Chinese and Russian are available.
-
-### Startup & Workspace
-
-- **Restore on startup** restores query tabs, connections, open databases, table tabs, and the main window's size, position and maximized state at the next start. If a display or resolution change makes the saved window position invisible, the window falls back to the default centered window. Turn it off for a clean start where the tree begins collapsed and the window opens centered at its default size.
-- **Single-click mode** opens connections, databases, tables and other objects with a single click. Off (the default) uses double-click, like Navicat.
-- **Keep the object search** keeps each list's own search (tables, views, functions, queries) when switching tabs, databases or connections. Clicking a main tab still clears that tab's search.
+- **Interface language:** English, Simplified or Traditional Chinese, Russian, Japanese, Korean or Vietlish (Vietnamese with English technical terms).
+- **Restore on startup:** reopens your last session. Off by default.
+- **Single-click mode:** opens items with one click instead of two.
+- **Keep the object search:** keeps search text when you change list or database.
+- **Saved passwords:** where the [encryption key](./password-key.md) is kept. This switch applies immediately.
 
 ### Storage location
 
-Sets where DeBe keeps its user data. Connections, queries, backups and session data are all stored here; changing the directory moves the existing data to the new location first.
+**Data directory** is where DeBe keeps everything it saves. When you choose another folder, DeBe copies your data there first. A folder that already contains DeBe data is refused.
 
-- **Data directory** is the folder that holds everything below. Use **Browse...** to pick another folder.
-- Changing the directory copies the existing data there before switching, so nothing is left behind. A target folder that already contains DeBe data is refused.
-- **Restore default location** points the field back at the platform's default configuration directory.
-
-#### Password encryption key
-
-Saved passwords are encrypted in `secrets.json`. By default the key is next to it in `secret.key`. **Keep the encryption key in the system keychain** moves the key to macOS Keychain, Windows Credential Manager or the Linux Secret Service, and `secret.key` then only names the entry.
-
-- The switch applies immediately. Turning it off writes the key back to `secret.key`.
-- Saved passwords then open only for the same user on the same computer. A copied data directory needs the key back in the file first.
-- On macOS the keychain ties access to the exact build of the app, so it can ask again after an update, and once for the MCP server. Choose **Always Allow**.
-- If access is refused, DeBe reports it and leaves the saved passwords unchanged.
-- A directory set with `RUSTGRID_CONFIG_DIR` keeps the key in the file.
-
-#### What is stored here
-
-| Data | Files |
+| File | Contents |
 | --- | --- |
-| Connections and passwords | `connections.json`, `secrets.json`, `secret.key` |
-| Saved queries | `queries/` |
-| Backups and their configurations | `backups/`, `backups.json` |
-| Options, session and remembered lists | `settings.json`, `session.json`, `databases.json`, `transfers.json` |
+| `connections.json` | Connections, without passwords |
+| `secrets.json`, `secret.key` | Encrypted passwords and their key |
+| `ssh-hosts.json` | Trusted [SSH host keys](./ssh-host-keys.md) |
+| `queries/` | Saved queries |
+| `query-history.jsonl` | [Query history](./query-history.md) |
+| `backups/`, `backups.json` | Backups and their saved profiles |
+| `mcp-allowed.json`, `mcp-audit.jsonl` | [MCP](./mcp.md) access and its log |
+| `settings.json`, `session.json`, `databases.json`, `transfers.json` | Options, the last session and remembered lists |
 
 ## Appearance
 
-Configures the theme, interface fonts and panel font zoom.
-
-### Theme
-
-- **Theme** switches between light, dark and the system appearance. It is the same setting as the title bar's theme menu, kept here as a second entry point; the pick takes effect with **Apply** or **OK**.
-
-### Interface Fonts
-
-- **Navigation panel** sets the font family and size of the connection tree and the object lists.
-- **Main panel** sets the default font for tab bars, status bars and dialogs.
-- Font drop-downs (navigation panel, main panel, editor font and data grid font) list the families installed on this machine. A saved font that is not installed stays in the list marked **(not installed)** so the choice stays visible.
-
-### Mouse & Zoom
-
-- **Ctrl + mouse wheel resizes panel fonts** — hold Ctrl and scroll over the navigation panel, main panel or table grid to zoom that font.
+Choose a light, dark or system theme, and the font of the sidebar and the main area. `Ctrl` + mouse wheel over either one changes its text size.
 
 ## Editor
 
-Customizes the SQL editor's typography and interactions. Changes apply to editors that are already open, not only to new ones.
+Font, line numbers and word wrap for SQL. A preview shows the result, and open tabs change too.
 
 ![Options, Editor page](./assets/en/settings-editor.png)
 
-### Editor Display
-
-- **Editor font** and **Font size** choose the typeface used by the query editor. A monospaced family keeps fields and indentation aligned.
-- **Show line numbers** shows a line-number gutter beside the editor.
-- **Word wrap** wraps long lines at the editor's visible width.
-- **Ctrl + mouse wheel resizes the font** lets you hold Ctrl and scroll over a query editor to zoom. A normal wheel still scrolls the editor.
-
 ## Grid
-
-Controls how the data grid and the table designer present columns.
 
 ![Options, Grid page](./assets/en/settings-grid.png)
 
-### Data Grid
-
-- **Data grid font** sets the cell font in query results and table data.
-- **Show field comments** shows each column's comment under its name in the grid header.
-- **Show field types** shows each column's data type (for example `VARCHAR`, `INT`) in the header.
-- Both header lines are off by default because every extra line makes the header taller.
-
-### Editing & Saving
-
-- **Save changes when leaving a row** saves a row when you leave it (**Up** / **Down** or a click on another row); **Enter** and **Tab** only stage cells. A change that spans several cells, a paste or a fill waits for **Save**. Turn this off to collect edits and press **Ctrl+S** yourself.
-
-### Table Designer
-
-- **Show field defaults** shows each field's default value as a column in the table designer's field list (with the common-defaults chevron); the detail panel hides its duplicate Default row while the column is shown. It is on by default.
+- **Show field comments** and **Show field types** add lines under each column name. Both are on; turn them off for a shorter header.
+- **Save changes when leaving a row** saves as you move on. Turn it off to save only with `Ctrl+S`.
+- **Show field defaults** adds a Default column to the table designer.
 
 ## SQL Execution
 
-- **Statement limit per run** runs at most this many statements at a time and skips the rest with a notice. `0` means no limit.
-- **Stop running a script when a statement fails** stops a multi-statement script at the first failed statement.
+![Options, SQL Execution page](./assets/en/settings-execution.png)
+
+The row limit, the statement limit and what happens after an error. See [Stop and limit queries](./query-limits.md).
 
 ## Shortcuts
 
-Search commands by name or key, click a command's field and press the new combination (**Esc** cancels). `↺` restores the command's default binding and `✕` removes it.
-
 ![Options, Shortcuts page](./assets/en/settings-shortcuts.png)
 
-- **Reset to Defaults** on this page clears every custom keyboard binding.
-- Conflicts are marked in the list, so two commands cannot silently share a keystroke.
+1. Search for a command.
+2. Click its key and press the new combination. **Esc** cancels.
+
+✕ removes a shortcut, and ↺ restores its default. DeBe marks two commands that share a key.
 
 ## About
 
-Shows the current version, checks GitHub for a newer release and displays that release's changelog. The update source is part of this page, so **Reset to Defaults** here restores the default update source.
-
-Settings and shortcut bindings are stored in `settings.json`; passwords are never written there. The site follows the browser language on a first visit — English by default, Chinese for a Chinese browser — and remembers a manual choice from the language menu.
+The version and a link to the source code. DeBe does not check for updates yet.

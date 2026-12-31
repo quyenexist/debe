@@ -1,6 +1,6 @@
 export type Locale = 'en' | 'zh'
 
-export type GuideGroupId = 'start' | 'data' | 'operations' | 'objects' | 'reference'
+export type GuideGroupId = 'start' | 'data' | 'operations' | 'objects' | 'debe' | 'reference'
 
 export interface GuideLink {
   text: string
@@ -53,6 +53,20 @@ export const GUIDE_GROUPS: Record<Locale, GuideGroup[]> = {
       ],
     },
     {
+      id: 'debe',
+      text: 'Only in DeBe',
+      items: [
+        { text: 'Search tables or commands', link: '/guide/command-search.html' },
+        { text: 'WHERE bar', link: '/guide/where-bar.html' },
+        { text: 'Transactions', link: '/guide/transactions.html' },
+        { text: 'Stop and limit queries', link: '/guide/query-limits.html' },
+        { text: 'Query history', link: '/guide/query-history.html' },
+        { text: 'SSH host keys', link: '/guide/ssh-host-keys.html' },
+        { text: 'Password encryption key', link: '/guide/password-key.html' },
+        { text: 'MCP for AI clients', link: '/guide/mcp.html' },
+      ],
+    },
+    {
       id: 'reference',
       text: 'Reference',
       items: [
@@ -99,6 +113,20 @@ export const GUIDE_GROUPS: Record<Locale, GuideGroup[]> = {
         { text: '函数与存储过程', link: '/zh/guide/functions.html' },
         { text: '用户与权限', link: '/zh/guide/users.html' },
         { text: '扩展（PostgreSQL）', link: '/zh/guide/extensions.html' },
+      ],
+    },
+    {
+      id: 'debe',
+      text: 'DeBe 独有功能',
+      items: [
+        { text: '搜索表或命令', link: '/zh/guide/command-search.html' },
+        { text: 'WHERE 栏', link: '/zh/guide/where-bar.html' },
+        { text: '事务', link: '/zh/guide/transactions.html' },
+        { text: '停止与限制查询', link: '/zh/guide/query-limits.html' },
+        { text: '查询历史', link: '/zh/guide/query-history.html' },
+        { text: 'SSH 主机密钥', link: '/zh/guide/ssh-host-keys.html' },
+        { text: '密码加密密钥', link: '/zh/guide/password-key.html' },
+        { text: 'AI 客户端 MCP', link: '/zh/guide/mcp.html' },
       ],
     },
     {

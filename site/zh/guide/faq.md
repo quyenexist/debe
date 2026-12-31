@@ -1,9 +1,31 @@
 # 常见问题
 
-## 不勾选 TLS/SSL 能连接 MySQL 8 吗？
+## DeBe 与 RustGrid 是什么关系？
 
-可以。MySQL 8 账号默认使用 `caching_sha2_password`。服务端缓存命中时走快速认证，缓存未命中时（首次连接、重启后、执行 `FLUSH PRIVILEGES` 或修改密码后）会要求客户端用服务器的 RSA 公钥加密密码后再做完整认证。DeBe 会自动完成这一步：向服务器请求公钥并用它加密密码（效果等同 `mysql --get-server-public-key`），所以不勾选 **使用 TLS/SSL** 也能连接（[issue #165](https://github.com/yisier/rustgrid/issues/165)）。
+DeBe 是 [RustGrid](https://github.com/yisier/rustgrid) 的分支。RustGrid 是采用 Apache 2.0 许可的开源数据库客户端。DeBe 增加了本指南 **DeBe 独有功能** 中列出的内容，并合入 RustGrid 的修复。DeBe 的问题请提交到 DeBe 的仓库。
 
-- 0.1.32 及更早版本没有内置 RSA 支持，会报 `RSA auth backend disabled ... or use TLS`；升级后即可，或临时勾选 **使用 TLS/SSL**（“要求”模式接受 MySQL 8 的自签证书）。
-- 该能力与 TLS 页里的 **明文密码认证** 开关无关：后者只在服务器明确要求 `mysql_clear_password` 插件（如 PAM、LDAP）时启用。
-- 明文连接下，RSA 只保护密码不被被动嗅探，不验证服务器身份；需要防中间人攻击时仍应开启 TLS/SSL。
+## 在哪里下载 DeBe？
+
+目前还没有现成的安装包。请按照仓库 README 中的步骤从源码构建。
+
+## 可以导入其他客户端的连接吗？
+
+可以。**新建连接 → 导入连接** 可读取 RustGrid 和 DeBe 的 `.rgc`、Navicat 的 `.ncx`、DBX JSON，以及 IntelliJ / DataGrip 数据源。
+
+## 我的数据在哪里？
+
+在您的电脑上，位置见 **选项 → 常规 → 存储位置**。每个文件的内容见 [存储位置](./settings.md#存储位置)。
+
+## MySQL 8 可以不用 TLS 吗？
+
+可以。即使不勾选 **使用 TLS/SSL**，DeBe 也会用服务器的公钥加密密码。但其余数据不加密，也不验证服务器身份，因此在不受您控制的网络中请使用 TLS。
+
+新建的 MySQL 连接使用 **优先** 模式，服务器支持 TLS 时会自动启用。
+
+## 为什么查询结果不能编辑？
+
+只有来自一张表的结果才能保存更改。使用连接或分组的结果是只读的。ClickHouse 的数据始终只读。
+
+## 为什么找不到某个列表或按钮？
+
+可能是引擎不支持，或需要先打开数据库。见 [各引擎支持的功能](./engines.md#各引擎支持的功能)。

@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Content, RouteLink, onContentUpdated, useRoute } from 'vuepress/client'
-import AdSlot from '../components/AdSlot.vue'
 import RgIcon from '../components/RgIcon.vue'
 import SiteFooter from '../components/SiteFooter.vue'
-import releases from '../data/releases.json'
 import { GUIDE_GROUPS, normalizePath, type Locale } from '../data/navigation'
+import { DEBE_VERSION } from '../data/version'
 
 const props = defineProps<{ sidebarOpen: boolean }>()
 const emit = defineEmits<{ (event: 'close-sidebar'): void }>()
@@ -15,7 +14,6 @@ const route = useRoute()
 const zh = computed(() => route.path === '/zh' || route.path.startsWith('/zh/'))
 const locale = computed<Locale>(() => (zh.value ? 'zh' : 'en'))
 const groups = computed(() => GUIDE_GROUPS[locale.value])
-const version = releases.version
 const issuesUrl = 'https://github.com/quyenexist/debe/issues'
 
 const normalizedRoute = computed(() => normalizePath(route.path))
@@ -217,7 +215,7 @@ watch(tocItems, () => {
       <aside class="rg-docs__sidebar" :class="{ 'is-open': props.sidebarOpen }" :aria-label="zh ? '文档导航' : 'Documentation'">
         <div class="rg-side-head">
           <span class="rg-side-head__label">{{ zh ? '用户指南' : 'User guide' }}</span>
-          <span class="rg-side-head__version">v{{ version }}</span>
+          <span class="rg-side-head__version">v{{ DEBE_VERSION }}</span>
         </div>
 
         <nav class="rg-side-groups">
@@ -261,7 +259,6 @@ watch(tocItems, () => {
           <div ref="contentRef" vp-content class="rg-prose" @click="onContentClick">
             <Content />
           </div>
-          <AdSlot slot="doc-bottom" />
         </article>
 
         <nav class="rg-prevnext" :aria-label="zh ? '上一篇与下一篇' : 'Previous and next pages'">

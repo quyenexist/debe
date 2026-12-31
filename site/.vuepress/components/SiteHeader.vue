@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, withBase } from 'vuepress/client'
 import { useDarkMode } from '@vuepress/theme-default/client'
-import { RELEASE_VERSION } from '../data/downloads'
+import { DEBE_VERSION } from '../data/version'
 import RgIcon from './RgIcon.vue'
 
 const props = defineProps<{
@@ -80,7 +80,7 @@ function close() {
       <a class="rg-brand" :href="guideHref" :aria-label="zh ? 'DeBe 文档' : 'DeBe documentation'" @click="close">
         <img class="rg-brand__logo" :src="withBase('/images/logo.png')" alt="" width="32" height="32" />
         <span class="rg-brand__name">DeBe</span>
-        <span class="rg-brand__version">v{{ RELEASE_VERSION }}</span>
+        <span class="rg-brand__version">v{{ DEBE_VERSION }}</span>
       </a>
 
       <nav class="rg-nav" :aria-label="zh ? '主导航' : 'Main navigation'">
@@ -172,7 +172,7 @@ function close() {
               <RgIcon name="github" :size="17" />
               GitHub
             </a>
-            <span>v{{ RELEASE_VERSION }} · Apache-2.0</span>
+            <span>v{{ DEBE_VERSION }} · Apache-2.0</span>
           </div>
         </div>
       </Transition>

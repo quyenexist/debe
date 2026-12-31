@@ -1,9 +1,31 @@
 # Frequently asked questions
 
-## Can I connect to MySQL 8 without TLS/SSL?
+## How is DeBe related to RustGrid?
 
-Yes. MySQL 8 accounts default to `caching_sha2_password`. A server-side cache hit uses fast authentication, while a cache miss (first login, after a restart, `FLUSH PRIVILEGES` or a password change) asks the client to send the password encrypted with the server's RSA public key. DeBe does this automatically — it requests the public key and encrypts the password, the same exchange as `mysql --get-server-public-key` — so **Use TLS/SSL** can stay off ([issue #165](https://github.com/yisier/rustgrid/issues/165)).
+DeBe is a fork of [RustGrid](https://github.com/yisier/rustgrid), an open-source database client under the Apache 2.0 license. DeBe adds the features listed under **Only in DeBe** in this guide and takes fixes from RustGrid. Report problems with DeBe in the DeBe repository.
 
-- Version 0.1.32 and earlier lacked the RSA backend and failed with `RSA auth backend disabled ... or use TLS`; upgrade, or tick **Use TLS/SSL** as a workaround (the **Require** mode accepts MySQL 8's self-signed certificate).
-- This is unrelated to the TLS page's **Cleartext password** switch, which only permits the `mysql_clear_password` plugin when the server explicitly asks for it (for example PAM or LDAP).
-- Over a plaintext connection RSA keeps the password from passive sniffing but does not authenticate the server; turn on TLS/SSL where man-in-the-middle protection matters.
+## Where can I download DeBe?
+
+There are no ready-made builds yet. Build it from source with the steps in the repository's README.
+
+## Can I bring my connections from another client?
+
+Yes. **New Connection → Import Connections** reads RustGrid and DeBe `.rgc` files, Navicat `.ncx` files, DBX JSON files and IntelliJ / DataGrip data sources.
+
+## Where is my data?
+
+On your computer, in the folder shown under **Options → General → Storage location**. See [what each file holds](./settings.md#storage-location).
+
+## Can I use MySQL 8 without TLS?
+
+Yes. DeBe encrypts the password with the server's public key, even when **Use TLS/SSL** is off. The rest of the traffic is then not encrypted, and the server's identity is not checked, so use TLS on networks you do not control.
+
+New MySQL connections use the **Preferred** mode, which turns on TLS whenever the server supports it.
+
+## Why can't I edit a query result?
+
+DeBe can only save a change when the result comes from one table. Results with joins or grouped rows are read-only. ClickHouse rows are always read-only.
+
+## Why is a list or button missing?
+
+The engine does not support it, or it needs an open database first. See [what works where](./engines.md#what-works-where).
