@@ -1,0 +1,32 @@
+# The macOS checks of ci.yml on Apple Silicon. GitHub is often short of these runners, and a job can
+# wait for hours and then fail without starting. Its own workflow keeps that from failing or holding
+# up CI, which covers macOS on Intel.
+name: CI (macOS arm64)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest commit is worth waiting for a runner.
+concurrency:
+  group: ci-macos-arm64-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    name: Clippy and tests (macos-15)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked

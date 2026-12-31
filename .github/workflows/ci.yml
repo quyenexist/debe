@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Intel, because jobs for the arm64 macOS runners often never get one.
+        # Apple Silicon runs in ci-macos-arm64.yml, because its runners are often unavailable.
         os: [ubuntu-22.04, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
