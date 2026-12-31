@@ -935,7 +935,7 @@ pub(super) fn format_elapsed(elapsed: std::time::Duration) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::format_elapsed;
+    use super::*;
     use std::time::Duration;
 
     #[test]
@@ -955,5 +955,76 @@ mod tests {
         assert_eq!(format_elapsed(Duration::from_micros(835_400)), "835 ms");
         assert_eq!(format_elapsed(Duration::from_millis(12_450)), "12450 ms");
         assert_eq!(format_elapsed(Duration::from_secs(125)), "2 min 05 s");
+    }
+
+    fn test_app(cx: &mut gpui::TestAppContext) -> (Entity<AppView>, std::path::PathBuf) {
+        let root = std::env::temp_dir().join(format!(
+            "rustgrid-definition-{}-{}",
+            std::process::id(),
+            crate::form::now_nanos()
+        ));
+        let app = cx.update(|cx| {
+            gpui_kit::init(cx);
+            let config = Arc::new(ConfigStore::with_root(&root));
+            let registry = Arc::new(DriverRegistry::new());
+            cx.new(|cx| AppView::new(registry, config, Arc::new(Runtime::new()), cx))
+        });
+        (app, root)
+    }
+
+    /// The editor is created on the first frame, before the server has answered.
+    #[gpui::test]
+    fn a_definition_that_arrives_late_fills_the_open_editor(cx: &mut gpui::TestAppContext) {
+        let (app, root) = test_app(cx);
+        app.update(cx, |app, cx| {
+            let mut routine = QueryTab::new(1);
+            routine.routine = Some(RoutineTabState::new(RoutineKind::Procedure, "p".into()));
+            let mut view = QueryTab::new(2);
+            view.view = Some(ViewTabState::new("v".into()));
+            app.queries.extend([routine, view]);
+            let editors: Vec<_> = (0..2)
+                .map(|index| app.ensure_query_editor(index, cx).unwrap())
+                .collect();
+            assert!(
+                editors
+                    .iter()
+                    .all(|editor| editor.read(cx).text().is_empty())
+            );
+
+            app.apply_routine_details(
+                1,
+                RoutineDetails {
+                    definition: "CREATE PROCEDURE p() SELECT 1".into(),
+                    ..Default::default()
+                },
+                cx,
+            );
+            app.apply_view_details(
+                2,
+                rustgrid_core::ViewDetails {
+                    definition: "CREATE VIEW v AS SELECT 1".into(),
+                    ..Default::default()
+                },
+                cx,
+            );
+            assert_eq!(editors[0].read(cx).text(), "CREATE PROCEDURE p() SELECT 1");
+            assert_eq!(editors[1].read(cx).text(), "CREATE VIEW v AS SELECT 1");
+        });
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[gpui::test]
+    fn a_late_definition_never_lands_in_another_tab(cx: &mut gpui::TestAppContext) {
+        let (app, root) = test_app(cx);
+        app.update(cx, |app, cx| {
+            // The routine (1) and view (2) tabs were closed while loading; a query took their place.
+            let mut query = QueryTab::new(3);
+            query.sql = "SELECT 1".into();
+            app.queries.push(query);
+            app.apply_routine_details(1, RoutineDetails::default(), cx);
+            app.apply_view_details(2, rustgrid_core::ViewDetails::default(), cx);
+            assert_eq!(app.queries[0].sql, "SELECT 1");
+        });
+        let _ = std::fs::remove_dir_all(root);
     }
 }

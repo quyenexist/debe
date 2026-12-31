@@ -128,6 +128,7 @@ impl AppView {
             return;
         };
         let database = tab.database.clone().unwrap_or_default();
+        let tab_id = tab.id;
         let runtime = self.runtime.clone();
         cx.spawn(async move |this, cx| {
             let result = match runtime
@@ -139,24 +140,37 @@ impl AppView {
             };
             let _ = this.update(cx, |app, cx| {
                 match result {
-                    Ok(details) => {
-                        if let Some(tab) = app.queries.get_mut(index) {
-                            tab.sql = details.definition.clone();
-                            tab.baseline = tab.sql.clone();
-                            tab.caret = 0;
-                            tab.anchor = 0;
-                            if let Some(view) = tab.view.as_mut() {
-                                view.name = details.info.name.clone();
-                                view.details = Some(details);
-                            }
-                        }
-                    }
+                    Ok(details) => app.apply_view_details(tab_id, details, cx),
                     Err(error) => app.error_dialog = Some(error.to_string()),
                 }
                 cx.notify();
             });
         })
         .detach();
+    }
+
+    /// Show freshly loaded details in their tab. The tab is found by id: tabs may have been closed
+    /// or moved while the server was answering.
+    pub(super) fn apply_view_details(
+        &mut self,
+        tab_id: u64,
+        details: rustgrid_core::ViewDetails,
+        cx: &mut Context<'_, Self>,
+    ) {
+        let Some(index) = self.queries.iter().position(|tab| tab.id == tab_id) else {
+            return;
+        };
+        let tab = &mut self.queries[index];
+        tab.sql = details.definition.clone();
+        tab.baseline = tab.sql.clone();
+        tab.caret = 0;
+        tab.anchor = 0;
+        if let Some(view) = tab.view.as_mut() {
+            view.name = details.info.name.clone();
+            view.details = Some(details);
+        }
+        // The editor was created before the definition arrived, so it still shows the old text.
+        self.sync_query_editor_text(index, cx);
     }
 
     /// Switch the active view designer's sub-tab.
